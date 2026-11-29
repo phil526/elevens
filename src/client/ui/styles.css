@@ -17,6 +17,13 @@
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
+/* Edge on Xbox (29 Nov 2026): keep menus and the score bug inside the TV-safe area (overscan). */
+html.xbox {
+  --safe-l: max(env(safe-area-inset-left, 0px), 2.5vw);
+  --safe-r: max(env(safe-area-inset-right, 0px), 2.5vw);
+  --safe-t: max(env(safe-area-inset-top, 0px), 2.5vh);
+  --safe-b: max(env(safe-area-inset-bottom, 0px), 2.5vh);
+}
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--text);

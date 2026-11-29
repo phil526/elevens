@@ -1,3 +1,4 @@
+import { isXbox } from './platform';
 import { defaultTactics, cleanTactics, type Tactics } from '../shared/teams';
 // Player settings, persisted per browser (best effort: storage can be unavailable).
 
@@ -110,17 +111,20 @@ const KEY = 'elevens.settings.v1';
 
 /** Touch screen at least 700 px on its short side: an iPad or other tablet, not a phone. */
 export function isTablet(): boolean {
-  const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  const coarse = !isXbox() && typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   return coarse && typeof screen !== 'undefined' && Math.min(screen.width, screen.height) >= 700;
 }
 
 export function defaultSettings(): Settings {
-  const mobile = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  const xbox = isXbox();
+  const mobile = !xbox && typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  // Edge on Xbox (29 Nov 2026) starts on Medium without shadows: the browser shares the console's app
+  // memory, and the TV picture is 1080p anyway. Quality can be raised in Settings.
   // Phones start on Low and tablets on Medium; both show the realistic (Higgsfield) players (Low
   // has them too since 20 Nov 2026, with lighter posing for players off screen).
   return {
     audio: { master: 0.8, effects: 0.9, crowd: 0.6, muted: false, music: 0.5, musicOn: true, commentary: false, menuSounds: true, announcer: false },
-    graphics: { preset: mobile ? (isTablet() ? 'medium' : 'low') : 'high', renderScale: mobile ? 0.85 : 1, shadows: !mobile, players: 'realistic', autoRes: true, wear: true, bigMoments: true },
+    graphics: { preset: xbox ? 'medium' : mobile ? (isTablet() ? 'medium' : 'low') : 'high', renderScale: mobile ? 0.85 : 1, shadows: !mobile && !xbox, players: 'realistic', autoRes: true, wear: true, bigMoments: true },
     camera: { mode: 'broadcast', height: 'standard', zoom: mobile ? 'near' : 'standard', reducedMotion: false },
     // Phones and tablets: commentary off (its captions cover the middle of a small screen).
     commentator: mobile ? 'off' : 'captions',
@@ -203,7 +207,7 @@ export function loadSettings(): Settings {
     }
     // Philip asked for commentary off on phones and tablets (20 Nov): turn it off there once.
     if (!s.commentaryOffTouch) {
-      if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) out.commentator = 'off';
+      if (!isXbox() && typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) out.commentator = 'off';
       out.commentaryOffTouch = true;
     }
     // Philip asked for the recorded commentator to be off by default (20 Nov): turn it off once.

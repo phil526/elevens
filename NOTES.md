@@ -187,3 +187,9 @@ Thread "Polish the game's feel, sound and menus" (Philip: "Do them all"). No cre
 - **9 Small bugs**: line-ups/cinematic prompts say "Tap the screen" on touch; commentary silent while paused; goal replay clips belong to their save slot (`clipsOfSlot`, deleted with the slot); daily challenge uses the local date (`localDay`), not UTC.
 - **10 Long sessions**: `renderer.warmUp()` compiles hidden effects (celebrations, rain, confetti...) before kick-off, so their first appearance doesn't stutter; big screens film half / a quarter as often when frames take over 20 / 30 ms. The suspected listener leak was Playwright holding element handles; DOM/listener counts are flat over repeated matches.
 - Checks: tests/polish21.test.ts (16), `npm run e2e:polish21` 29/29, `npm run e2e:screens`.
+
+## 29 Nov 2026: Edge on Xbox
+Philip saw only a white page in Edge on his Xbox (both links work on his Windows PC and in phone emulation; the Xbox itself can't be driven from here).
+- `public/boot.js` + `#boot` in index.html: dark start-up screen from the first byte, and if the game can't start (a file fails to download, a script error, 3D graphics refused) it lists the reason on screen instead of a blank page. main.ts removes it once the menu is up. Bump `boot.js?v=N` in index.html after changing it (sw.js serves scripts cache-first).
+- `src/client/platform.ts` isXbox() (user agent "Xbox", or `?xbox` to try it on a PC): `navigator.gamepadInputEmulation = 'gamepad'` so the controller drives the game instead of a pointer; an extra history entry so B can't back out of the page; never treated as a touch device; first-run graphics Medium without shadows; `html.xbox` keeps 2.5% TV-safe margins.
+- Check: `node /tmp/.../xbox.mjs`-style run = Playwright with an Xbox user agent at 1920x1080 (menu loads, class xbox, emulation 'gamepad').

@@ -1,3 +1,4 @@
+import { isXbox } from '../platform';
 // Mobile touch controls: floating virtual stick on the left, large contextual
 // action buttons on the right. Multi-touch through Pointer Events, so you can
 // move while charging or releasing a shot.
@@ -80,7 +81,8 @@ export class TouchModel implements InputSource {
   }
 }
 
-export const isTouchDevice = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+// Edge on Xbox can report a coarse pointer (the controller drives a pointer); it has no touch screen.
+export const isTouchDevice = () => !isXbox() && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
 
 /** Builds the overlay DOM and wires pointer events into a TouchModel. */
 export class TouchControls {
