@@ -292,3 +292,18 @@ describe('captured limp and backwards walk (20 Nov 2026)', () => {
     expect(gaitClipWeights(1, 1, 1.5)).toEqual({ backwalk: 1, limp: 0 });
   });
 });
+
+describe('Kimodo limp and backwards jog (2 Dec 2026)', () => {
+  it('the backwards jog carries the captured backpedal on to a quicker pace', async () => {
+    const { backwalkShare, backjogShare } = await import('../src/client/render/realplayer');
+    // With the jog the captured gaits still play at 3.1 m/s and fade out by about 4.4 m/s.
+    expect(backwalkShare(1, 3.1, true)).toBe(1);
+    expect(backwalkShare(1, 3.9, true)).toBeGreaterThan(0.2);
+    expect(backwalkShare(1, 4.4, true)).toBe(0);
+    // The walk plays slow backpedals, the jog quicker ones.
+    expect(backjogShare(1)).toBe(0);
+    expect(backjogShare(1.7)).toBeGreaterThan(0.3);
+    expect(backjogShare(1.7)).toBeLessThan(0.7);
+    expect(backjogShare(2.4)).toBe(1);
+  });
+});
