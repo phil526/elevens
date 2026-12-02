@@ -193,3 +193,11 @@ Philip saw only a white page in Edge on his Xbox (both links work on his Windows
 - `public/boot.js` + `#boot` in index.html: dark start-up screen from the first byte, and if the game can't start (a file fails to download, a script error, 3D graphics refused) it lists the reason on screen instead of a blank page. main.ts removes it once the menu is up. Bump `boot.js?v=N` in index.html after changing it (sw.js serves scripts cache-first).
 - `src/client/platform.ts` isXbox() (user agent "Xbox", or `?xbox` to try it on a PC): `navigator.gamepadInputEmulation = 'gamepad'` so the controller drives the game instead of a pointer; an extra history entry so B can't back out of the page; never treated as a touch device; first-run graphics Medium without shadows; `html.xbox` keeps 2.5% TV-safe margins.
 - Check: `npm run build:client && node scripts/check-xbox.mjs` (Xbox user agent at 1920x1080: menu loads, class xbox, emulation gamepad). Not proven on a real Xbox yet.
+
+## 2 Dec 2026: Kimodo limp and backwards jog
+Thread "Test Kimodo animations for Elevens". Philip tested NVIDIA Kimodo (text-to-motion) and asked for only the limp and backwards moves to go in. No credits.
+- `public/models/anim-limpk.glb` (Kimodo limp, favours the right leg) and `anim-backjog.glb` (backwards jog), cut to clean loops with the heading drift removed, on body A's node layout like the other clips.
+- realplayer.ts GAITS now `limp, backwalk, limpk, backjog`. Even-numbered players limp with the Kimodo clip, odd ones with the Higgsfield one (`limpClip`). Backpedals: the backwards walk at walking pace, the jog takes over between 1.2 and 2.2 m/s (`backjogShare`), and with the jog the captured gaits run on to about 4.4 m/s (`backwalkShare(.., jog)`) before the procedural quick steps. Walk and jog share one phase. The Kimodo gaits keep their own arms (`OWN_ARMS`, no walk-arm layer).
+- Checks: tests/anims7.test.ts (Kimodo block); `MOTION_ONLY=limp,limpEven,limpSlowEven,backwalk,backjog,backpedal node scripts/shots-anims7.mjs <tag>` (Even = player 8, the Kimodo limp).
+- How the clips were made (demo, BVH capture, retarget via the NPZ T-pose offsets): project files elevens/kimodo-test/ and memory elevens-kimodo-test-dec02.
+

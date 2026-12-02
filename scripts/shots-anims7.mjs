@@ -25,6 +25,8 @@ const MOTIONS = [
   ['bodyfeint', 10, 0.04], ['berba', 12, 0.055], ['mcgeady', 12, 0.05],
   ['backpedal', 10, 1 / 15], ['sidestep', 10, 1 / 15], ['hurdle', 10, 0.05],
   ['injured', 10, 0.5], ['limp', 12, 1 / 12], ['limpSlow', 12, 1 / 10], ['backwalk', 12, 1 / 12],
+  // 2 Dec 2026: even-numbered players use the Kimodo limp; the backwards jog takes over from the walk.
+  ['limpEven', 12, 1 / 12], ['limpSlowEven', 12, 1 / 10], ['backjog', 12, 1 / 15],
   ['grab', 8, 0.1], ['organise', 10, 0.2], ['huddle', 8, 0.5],
   ['punch', 10, 0.05], ['fingertip', 12, 0.06], ['starSave', 10, 0.05], ['footSave', 10, 0.05],
 ];
@@ -47,7 +49,7 @@ try {
       const r = window.__elevens.renderer;
       const v = window.__elevens.session.view();
       const keeperMove = ['punch', 'fingertip', 'starSave', 'footSave', 'organise'].includes(name);
-      const id = keeperMove ? 0 : 9;
+      const id = keeperMove ? 0 : name.endsWith('Even') ? 8 : 9;
       const m = r.players[id];
       r.players.forEach((q, i) => q.setVisible(i === id));
       const V3 = r.scene.position.constructor;
@@ -70,6 +72,9 @@ try {
         mcgeady: { warm: 3, step(t) { p.action = { type: 'skill', t, dur: 0.56, skill: 'mcgeady', side: 1, dir: { x: 1, z: 0 } }; p.facing = Math.PI / 2 * Math.min(1, t / 0.4); p.vel = { x: -0.5, z: t > 0.35 ? 5 : 0.5 }; ball.set(p.pos.x + 0.3, 0.11, p.pos.z + 0.3); }, cam: 'front' },
         backpedal: { warm: -3, step() { p.vel = { x: -3, z: 0 }; p.facing = 0; ball.set(p.pos.x + 6, 0.11, 20); } },
         backwalk: { warm: -1.6, step() { p.vel = { x: -1.6, z: 0 }; p.facing = 0; ball.set(p.pos.x + 6, 0.11, 20); } },
+        backjog: { warm: -2.6, step() { p.vel = { x: -2.6, z: 0 }; p.facing = 0; ball.set(p.pos.x + 6, 0.11, 20); } },
+        limpSlowEven: { warm: 1.3, step() { m.limp = 1; p.vel = { x: 1.3, z: 0 }; ball.set(30, 0.11, 0); } },
+        limpEven: { warm: 2.5, step() { m.limp = 1; p.vel = { x: 2.5, z: 0 }; ball.set(30, 0.11, 0); }, cam: 'front' },
         limpSlow: { warm: 1.3, step() { m.limp = 1; p.vel = { x: 1.3, z: 0 }; ball.set(30, 0.11, 0); } },
         sidestep: { warm: 0, step() { p.vel = { x: 0, z: 2.6 }; p.facing = 0; ball.set(p.pos.x + 5, 0.11, p.pos.z); }, cam: 'chase' },
         hurdle: { warm: 6, step(t, i) { if (i === 1) m.play({ kind: 'hurdle', t: 0, dur: 0.5, side: 1, k: 1 }); p.vel = { x: 6, z: 0 }; }, cam: 'far' },

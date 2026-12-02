@@ -52,7 +52,13 @@ const SHOTS = ['dive', 'catch', 'header', 'cheera', 'cheerb', 'cheerc'] as const
 const CHEERS = ['cheera', 'cheerb', 'cheerc'] as const;
 type ShotName = (typeof SHOTS)[number];
 // Motion-captured gaits used in place of the walk (20 Nov 2026): limping after a knock, walking backwards.
-const GAITS = ['limp', 'backwalk'] as const;
+// 2 Dec 2026: two more made with NVIDIA Kimodo (text-to-motion), retargeted onto body A: a second
+// limp (half the players use it, so a knock doesn't look the same on everyone) and a backwards jog
+// that takes over from the backwards walk as a backpedal speeds up.
+const GAITS = ['limp', 'backwalk', 'limpk', 'backjog'] as const;
+type GaitName = (typeof GAITS)[number];
+/** Gaits made with Kimodo: their arms already hang and swing naturally, so the walk's arm layer stays off. */
+const OWN_ARMS: ReadonlySet<GaitName> = new Set<GaitName>(['limpk', 'backjog']);
 type ClipName = (typeof LOCO)[number] | 'kick' | 'slide' | ShotName | (typeof GAITS)[number];
 
 interface ClipSrc {
@@ -1064,8 +1070,15 @@ export function nearestBody(assets: PlayerAssets, skin: number) {
 
 /** Share of a backpedal (solver backW, 0..1) played by the captured backwards walk at ground speed
  * `speed`: all of it at walking pace, none above about 3.6 m/s, where the procedural quick steps take over. */
-export function backwalkShare(backW: number, speed: number) {
-  return backW * (1 - sm01((speed - 2.6) / 1.0));
+export function backwalkShare(backW: number, speed: number, jog = false) {
+  // With the backwards jog the captured gaits carry on to a quicker backpedal.
+  return backW * (1 - sm01((speed - (jog ? 3.4 : 2.6)) / 1.0));
+}
+
+/** Of the captured backpedal, the share the backwards jog plays (the walk plays the rest): none at
+ * walking pace, all of it from about 2.2 m/s. */
+export function backjogShare(gs: number) {
+  return sm01((gs - 1.2) / 1.0);
 }
 
 /** Weights of the captured gaits at smoothed ground speed `gs`: the backwards walk (its share from
@@ -1090,8 +1103,10 @@ export class RealPlayerModel {
   private top: THREE.Object3D;
   private phase = Math.random();
   /** Gait phases of the captured limp and backwards walk, and their weights now. */
-  private gaitPhase = { limp: Math.random(), backwalk: Math.random() };
-  private gaitW = { limp: 0, backwalk: 0 };
+  private gaitPhase: Record<GaitName, number> = { limp: Math.random(), backwalk: Math.random(), limpk: Math.random(), backjog: Math.random() };
+  private gaitW: Record<GaitName, number> = { limp: 0, backwalk: 0, limpk: 0, backjog: 0 };
+  /** Which captured limp this player uses (both exist: alternate by player id). */
+  private limpClip: 'limp' | 'limpk' = 'limp';
   private spd = 0; // smoothed ground speed for the locomotion blend
   private yaw: number | null = null; // smoothed facing drawn on screen
   private bank = 0; // lean into turns
@@ -1194,6 +1209,7 @@ export class RealPlayerModel {
     });
     this.solver = new PlayerModel(id, null, keeper, skin, 0, num, false, true);
     this.src = assets.clips;
+    this.limpClip = assets.clips.limpk && (id % 2 === 0 || !assets.clips.limp) ? 'limpk' : 'limp';
     this.scale = body.hipsRest.y / (assets.clips.idle!.hipsRest.y || body.hipsRest.y);
     this.mixer = new THREE.AnimationMixer(this.model);
     for (const name of [...LOCO, 'kick', 'slide', ...SHOTS, ...GAITS] as ClipName[]) {
@@ -1378,7 +1394,7 @@ export class RealPlayerModel {
     if (!this.shot && this.shotW < 0.01) this.lastShot = null;
     // Backpedalling at walking pace plays the captured backwards walk (below) instead of the
     // procedural one; faster backpedals keep the procedural quick steps.
-    const backK = this.src.backwalk ? backwalkShare(this.solver.backW, Math.hypot(p.vel.x, p.vel.z)) : 0;
+    const backK = this.src.backwalk || this.src.backjog ? backwalkShare(this.solver.backW, Math.hypot(p.vel.x, p.vel.z), !!this.src.backjog) : 0;
     this.procW = Math.max(actP, this.solver.jockW, Math.max(0, this.solver.moveW - backK), this.keeperW, ballHeldByMe ? 1 : 0) * (1 - this.shotW) * (1 - this.diveW);
 
     // Locomotion weights by a smoothed ground speed (the simulation's velocity steps every tick,
@@ -1437,14 +1453,29 @@ export class RealPlayerModel {
     this.idleT += dt;
     // Captured gaits in place of the walk/jog: a limp after a knock (walking to slow jogging pace)
     // and the backwards walk. Each has its own phase, advanced by distance over its stride.
-    const gw = gaitClipWeights(backK, this.src.limp && !this.solver.injury ? this.solver.limp : 0, gs);
-    this.gaitW.backwalk = gw.backwalk;
-    this.gaitW.limp = gw.limp;
-    const gaitSum = this.gaitW.backwalk + this.gaitW.limp;
+    const gw = gaitClipWeights(backK, this.src[this.limpClip] && !this.solver.injury ? this.solver.limp : 0, gs);
+    const jogK = !this.src.backjog ? 0 : !this.src.backwalk ? 1 : backjogShare(gs);
+    this.gaitW.backwalk = gw.backwalk * (1 - jogK);
+    this.gaitW.backjog = gw.backwalk * jogK;
+    this.gaitW.limp = this.limpClip === 'limp' ? gw.limp : 0;
+    this.gaitW.limpk = this.limpClip === 'limpk' ? gw.limp : 0;
+    const gaitSum = GAITS.reduce((a, n) => a + this.gaitW[n], 0);
     if (gaitSum > 0) for (const n of LOCO) if (w[n]) w[n]! *= 1 - gaitSum;
-    for (const n of GAITS) {
+    for (const n of ['limp', 'limpk'] as const) {
       const s = this.src[n];
       if (s && this.gaitW[n] > 0) this.gaitPhase[n] = (this.gaitPhase[n] + (speed * dt) / Math.max(0.3, this.strideAt(n, s, Math.max(gs, 0.3)))) % 1;
+    }
+    // The backwards walk and jog share one phase (both clips start a cycle with the left foot at its
+    // furthest forward), advanced over their blended stride, so the feet stay in step through the change.
+    const bw = this.gaitW.backwalk, bj = this.gaitW.backjog;
+    if (bw + bj > 0) {
+      let stride = 0;
+      for (const [n, k] of [['backwalk', bw], ['backjog', bj]] as const) {
+        const s = this.src[n];
+        if (s && k > 0) stride += (k / (bw + bj)) * this.strideAt(n, s, Math.max(gs, 0.3));
+      }
+      this.gaitPhase.backwalk = (this.gaitPhase.backwalk + (speed * dt) / Math.max(0.3, stride)) % 1;
+      this.gaitPhase.backjog = this.gaitPhase.backwalk;
     }
 
     // Kick: warp the clip so the boot meets the ball at the simulation's release time.
@@ -1496,7 +1527,7 @@ export class RealPlayerModel {
       act.time = (s.phase0 + this.gaitPhase[n] * s.cycle) % s.clip.duration;
       act.setEffectiveWeight(this.gaitW[n] * locoW);
     }
-    const gaitOff = 1 - Math.min(1, this.gaitW.limp + this.gaitW.backwalk);
+    const gaitOff = 1 - Math.min(1, gaitSum);
     kick?.setEffectiveWeight(kickW);
     slide?.setEffectiveWeight(slideW);
     for (const n of SHOTS) this.actions[n]?.setEffectiveWeight(n === shotName ? Math.min(shotW, 1 - kickW - slideW) : 0);
@@ -1516,6 +1547,7 @@ export class RealPlayerModel {
     // The captured limp and backwards walk keep their own hunch and lean, but their arms come out
     // forward with the palms up on our bodies: hang them like the walk's, swinging with that gait.
     for (const n of GAITS) {
+      if (OWN_ARMS.has(n)) continue;
       const g = this.gaitW[n] * armFree;
       if (g > 0.001) this.applyWalkArms(g, this.spd, this.gaitPhase[n]);
     }
