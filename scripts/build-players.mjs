@@ -1,4 +1,5 @@
 // Turns the raw Higgsfield (Meshy) player GLBs into game-ready assets in public/models/.
+// Afterwards run `scripts/pack-models.sh public/models public/models keep-pictures` (meshoptimizer: about 35% smaller).
 //
 //   node scripts/build-players.mjs <raw dir> [--anims-only]
 //

@@ -13,6 +13,8 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// The models are packed with meshoptimizer (scripts/pack-models.sh); this unpacks them.
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { PLAYER } from '../../shared/config';
 import { handWindup } from '../../shared/kick';
@@ -446,7 +448,7 @@ export function loadPlayerAssets(base = 'models/'): Promise<PlayerAssets | null>
   if (pending) return pending;
   pending = (async () => {
     playerAssetStatus = { state: 'loading', detail: '' };
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     loader.register(inlineTextures);
     const loaded = await Promise.allSettled(
       BODIES.map(async (b) => {
