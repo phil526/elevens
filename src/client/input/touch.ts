@@ -37,11 +37,15 @@ export class TouchModel implements InputSource {
   get attacking() { return this.context === 'attack'; }
   set attacking(v: boolean) { this.context = v ? 'attack' : 'defend'; }
   private stick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
+  /** Settings > Touch controls: a fixed D-pad (8 directions, full speed) instead of the floating stick. */
+  dpad = false;
+  /** Where the D-pad's centre is on screen (set by the overlay). */
+  dpadCentre = { x: 0, y: 0 };
   private held = new Map<number, Action>();
   private latched = new Set<Action>(); // taps shorter than one sample still count once
 
   stickDown(id: number, x: number, y: number) {
-    if (!this.stick) this.stick = { id, ox: x, oy: y, x, y };
+    if (!this.stick) this.stick = this.dpad ? { id, ox: this.dpadCentre.x, oy: this.dpadCentre.y, x, y } : { id, ox: x, oy: y, x, y };
   }
   move(id: number, x: number, y: number) {
     if (this.stick && this.stick.id === id) { this.stick.x = x; this.stick.y = y; }
@@ -60,7 +64,12 @@ export class TouchModel implements InputSource {
     if (!this.stick) return [0, 0];
     let dx = this.stick.x - this.stick.ox, dy = this.stick.y - this.stick.oy;
     const l = Math.hypot(dx, dy);
-    if (l < 6) return [0, 0];
+    if (l < (this.dpad ? 10 : 6)) return [0, 0];
+    if (this.dpad) {
+      const a = Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+      const x = Math.round(Math.cos(a)), y = Math.round(Math.sin(a)), n = Math.hypot(x, y);
+      return [x / n, y / n];
+    }
     if (l > this.radius) { dx *= this.radius / l; dy *= this.radius / l; }
     return [dx / this.radius, -dy / this.radius];
   }
@@ -98,6 +107,7 @@ export class TouchControls {
     this.el.innerHTML = `
       <div class="stick-zone"></div>
       <div class="stick-base"><div class="stick-knob"></div></div>
+      <div class="tdpad"><b></b><i class="u"></i><i class="r"></i><i class="d"></i><i class="l"></i></div>
       <div class="touch-buttons">
         <button data-b="sprint" class="tb tb-sprint">SPRINT</button>
         <button data-b="e" class="tb tb-e">SKILL</button>
@@ -117,6 +127,7 @@ export class TouchControls {
     zone.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       zone.setPointerCapture(e.pointerId);
+      if (model.dpad) { const r = this.el.querySelector<HTMLElement>('.tdpad')!.getBoundingClientRect(); model.dpadCentre = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
       model.stickDown(e.pointerId, e.clientX, e.clientY);
       this.drawStick();
     });
@@ -152,7 +163,18 @@ export class TouchControls {
     this.el.classList.toggle('defending', c !== 'attack');
   }
 
+  /** Joystick (false) or the see-through D-pad (true). */
+  setDpad(on: boolean) { this.model.dpad = on; this.el.classList.toggle('dp', on); this.drawStick(); }
+
   private drawStick() {
+    if (this.model.dpad) {
+      const r = this.el.querySelector<HTMLElement>('.tdpad')!.getBoundingClientRect();
+      this.model.dpadCentre = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      const [vx, vy] = this.model.stickVector();
+      this.el.querySelectorAll<HTMLElement>('.tdpad i').forEach((a) => a.classList.toggle('on', (a.className.startsWith('u') && vy > 0.3) || (a.className.startsWith('d') && vy < -0.3) || (a.className.startsWith('l') && vx < -0.3) || (a.className.startsWith('r') && vx > 0.3)));
+      this.base.style.display = 'none';
+      return;
+    }
     const s = this.model.stickOrigin();
     if (!s) { this.base.style.display = 'none'; return; }
     this.base.style.display = 'block';

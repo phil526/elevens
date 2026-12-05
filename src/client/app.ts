@@ -287,6 +287,7 @@ export class App {
     this.audio.onCrowd = (k) => this.renderer?.crowdMoment(k);
     this.touch = new TouchControls(this.touchModel, document.body);
     this.touch.show(false);
+    this.touch.setDpad(!!this.settings.touchDpad);
     this.touch.onPause = () => this.togglePause();
     // Match intro and goal replays: the match waits while one plays; any input skips it.
     this.cine = new CineDirector(document.body);
@@ -3280,6 +3281,7 @@ export class App {
         <p class="note rumble-status">${this.gamepad.index < 0 ? 'Connect a controller to check rumble.' : this.gamepad.canRumble() ? 'This controller and browser support rumble.' : 'This browser does not offer rumble for this controller, so it stays still.'}</p>
         <div class="row between"><span class="lbl">Player ring</span>${this.seg('pring', [['on', 'On'], ['off', 'Off']], s.playerRing ? 'on' : 'off')}</div>
         <div class="row between"><span class="lbl">Next-switch marker</span>${this.seg('nextm', [['on', 'On'], ['off', 'Off']], s.showNextMarker ? 'on' : 'off')}</div>
+        <div class="row between"><span class="lbl">Touch controls</span>${this.seg('tdpad', [['stick', 'Joystick'], ['dpad', 'D-pad']], s.touchDpad ? 'dpad' : 'stick')}</div>
         <div class="row between"><span class="lbl">Button hints</span>${this.seg('chints', [['on', 'On'], ['off', 'Off']], s.controlHints !== false ? 'on' : 'off')}</div>
         <div class="row between"><span class="lbl">One-time tips</span>${this.seg('tips', [['on', 'On'], ['off', 'Off']], s.tips !== false ? 'on' : 'off')}</div>
         ${(s.tipsSeen?.length ?? 0) > 0 ? `<div class="row between"><span class="lbl">Tips seen</span><button class="btn small" data-a="tipsagain">Show all ${s.tipsSeen!.length} again</button></div>` : ''}
@@ -3477,6 +3479,7 @@ export class App {
     this.bindSeg('pring', (v) => { s.playerRing = v === 'on'; save(); redraw(); });
     this.bindSeg('nextm', (v) => { s.showNextMarker = v === 'on'; save(); redraw(); });
     this.bindSeg('chints', (v) => { s.controlHints = v === 'on'; save(); redraw(); });
+    this.bindSeg('tdpad', (v) => { s.touchDpad = v === 'dpad'; this.touch.setDpad(!!s.touchDpad); save(); redraw(); });
     this.bindSeg('tips', (v) => { s.tips = v === 'on'; save(); redraw(); });
     this.on('[data-a=tipsagain]', () => { s.tipsSeen = []; save(); redraw(); });
     this.bindSeg('rcap', (v) => { s.restartCaptions = v === 'on'; this.hud.restartCaptions = s.restartCaptions; save(); redraw(); });
