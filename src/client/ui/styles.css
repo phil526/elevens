@@ -204,6 +204,16 @@ kbd { background: var(--ink); border: 1px solid var(--line); border-bottom-width
 body.menu-over .touch-layer { display: none !important; }
 .touch-layer .stick-zone { position: absolute; left: 0; bottom: 0; width: 45%; height: 70%; pointer-events: auto; touch-action: none; }
 .stick-base { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: #ffffff18; border: 2px solid #ffffff44; display: none; pointer-events: none; }
+.touch-layer .tdpad { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); width: 156px; height: 156px; display: none; pointer-events: none; opacity: .8; }
+.touch-layer.dp .tdpad { display: block; }
+.tdpad i { position: absolute; box-sizing: border-box; background: #ffffff18; border: 2px solid #ffffff66; border-radius: 10px; transition: background .06s; }
+.tdpad i.u, .tdpad i.d { left: 52px; width: 52px; height: 60px; } .tdpad i.u { top: 0; border-bottom: none; border-radius: 10px 10px 0 0; } .tdpad i.d { bottom: 0; border-top: none; border-radius: 0 0 10px 10px; }
+.tdpad i.l, .tdpad i.r { top: 52px; width: 60px; height: 52px; } .tdpad i.l { left: 0; border-right: none; border-radius: 10px 0 0 10px; } .tdpad i.r { right: 0; border-left: none; border-radius: 0 10px 10px 0; }
+.tdpad b { position: absolute; left: 52px; top: 52px; width: 52px; height: 52px; background: #ffffff18; }
+.tdpad i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -7px 0 0 -7px; border: 7px solid transparent; }
+.tdpad i.u::after { border-bottom: 10px solid #ffffff99; margin-top: -12px; } .tdpad i.d::after { border-top: 10px solid #ffffff99; margin-top: -2px; }
+.tdpad i.l::after { border-right: 10px solid #ffffff99; margin-left: -12px; } .tdpad i.r::after { border-left: 10px solid #ffffff99; margin-left: -2px; }
+.tdpad i.on { background: #ffd23a60; border-color: #ffd23ad0; }
 .stick-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ffffffaa; }
 .touch-buttons { position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); width: 300px; height: 230px; pointer-events: none; }
 .tb {
