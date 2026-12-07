@@ -36,3 +36,18 @@ export function setUpXbox(): void {
     /* sandboxed frame: nothing to do */
   }
 }
+
+/**
+ * Played from the Trocadero Arcade website (phil526.github.io): the main menu and the pause menu
+ * then offer "Back to arcade", which opens the arcade's home page. Hidden on the Claude link and
+ * elsewhere (add `?arcade` to the address to show it anywhere).
+ */
+export function onArcade(): boolean {
+  if (typeof location === 'undefined') return false;
+  return location.hostname === 'phil526.github.io' || new URLSearchParams(location.search).has('arcade');
+}
+export const ARCADE_URL = 'https://phil526.github.io/';
+/** Leaves for the arcade's home page, a moment after the menu sound has started. */
+export function goToArcade(): void {
+  setTimeout(() => { location.href = ARCADE_URL; }, 200);
+}

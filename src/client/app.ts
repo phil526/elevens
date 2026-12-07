@@ -3,6 +3,7 @@
 // session (offline or online), renderer, HUD, audio and input.
 
 import { PLAY_STYLE_NAMES, PLAY_STYLE_NOTES, styleForClub } from '../shared/playstyle';
+import { onArcade, goToArcade } from './platform';
 import type { Difficulty, GamePlan, Mentality } from '../shared/config';
 import { GAME_PLANS, GAME_PLAN_NAMES, MATCH, PITCH } from '../shared/config';
 import { inCrossZone, selectReceiver, timingRing, SEMI_PASS_ANGLE } from '../shared/kick';
@@ -1215,7 +1216,7 @@ export class App {
           ${this.modes.menuButtons()}
         </div>` : ''}
       </div>
-      <div class="row center home-row"><button class="btn" data-a="controls">Controls</button><button class="btn" data-a="settings">Settings</button><button class="profile-chip" data-a="profile" title="Profile and save slots"><b>${esc(p.name)} <i class="lvl-chip">Lv ${levelOf(this.levels.xp).level} · ${esc(titleOf(this.levels))}</i></b><span>${p.stats.played} played · ${p.trophies.length} ${p.trophies.length === 1 ? 'trophy' : 'trophies'} · ${got}/${ACHIEVEMENTS.length} achievements</span></button></div>`, 'home');
+      <div class="row center home-row"><button class="btn" data-a="controls">Controls</button><button class="btn" data-a="settings">Settings</button>${onArcade() ? '<button class="btn" data-a="arcade">Back to arcade</button>' : ''}<button class="profile-chip" data-a="profile" title="Profile and save slots"><b>${esc(p.name)} <i class="lvl-chip">Lv ${levelOf(this.levels.xp).level} · ${esc(titleOf(this.levels))}</i></b><span>${p.stats.played} played · ${p.trophies.length} ${p.trophies.length === 1 ? 'trophy' : 'trophies'} · ${got}/${ACHIEVEMENTS.length} achievements</span></button></div>`, 'home');
     this.on('[data-a=quick]', () => this.quickMatch());
     this.modes.bindMenu();
     this.on('[data-a=compnext]', () => {
@@ -1242,6 +1243,7 @@ export class App {
     this.on('[data-a=street]', () => this.street.show());
     this.on('[data-a=controls]', () => this.showControls(() => this.showMode()));
     this.on('[data-a=settings]', () => this.showSettings(() => this.showMode()));
+    this.on('[data-a=arcade]', () => goToArcade());
   }
 
   // ------------------------------------------------------------- cup and league
@@ -2090,6 +2092,7 @@ export class App {
         <button class="btn" data-a="controls">Controls</button>
         <button class="btn" data-a="settings">Settings</button>
         <button class="btn danger" data-a="quit">${offline ? 'Quit to menu' : 'Leave match'}</button>
+        ${onArcade() ? '<button class="btn danger" data-a="arcade">Back to arcade</button>' : ''}
       </div></div></div>`;
     this.on('[data-a=resume]', () => this.closeOverlay());
     this.on('[data-a=instant]', () => this.openInstantReplay());
@@ -2113,6 +2116,7 @@ export class App {
     this.on('[data-a=controls]', () => this.showControls(() => this.openPause(), true));
     this.on('[data-a=settings]', () => this.showSettings(() => this.openPause(), true));
     this.on('[data-a=quit]', () => { this.endSession(); this.showMode(); });
+    this.on('[data-a=arcade]', () => { this.endSession(); goToArcade(); });
   }
 
   /** The button for an action on the device last used, for hints ("the plan button" when unbound). */
