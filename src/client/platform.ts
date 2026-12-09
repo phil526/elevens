@@ -44,7 +44,7 @@ export function setUpXbox(): void {
  */
 export function onArcade(): boolean {
   if (typeof location === 'undefined') return false;
-  return location.hostname === 'phil526.github.io' || new URLSearchParams(location.search).has('arcade');
+  return /^(phil526\.github\.io|(www\.)?trocaderoarcade\.com)$/.test(location.hostname) || new URLSearchParams(location.search).has('arcade');
 }
 export const ARCADE_URL = 'https://phil526.github.io/';
 /** Leaves for the arcade's home page, a moment after the menu sound has started. */

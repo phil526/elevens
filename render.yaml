@@ -31,6 +31,6 @@ services:
         value: https://phil526.github.io/elevens/
       # Pages that may open match connections (the server's own address is always allowed).
       - key: ALLOWED_ORIGINS
-        value: https://phil526.github.io
+        value: https://phil526.github.io,https://trocaderoarcade.com,https://www.trocaderoarcade.com
       - key: RANKED_SECRET
         generateValue: true
