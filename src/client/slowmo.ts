@@ -16,14 +16,16 @@ export const SLOW_MO = {
 } as const satisfies Record<string, SlowMoShape>;
 
 /**
- * Hit-stop (21 Nov 2026): the picture all but freezes for a few hundredths of a second as a
- * thunderous shot is struck or a crunching tackle goes in, so big contacts land with weight.
+ * Hit-stop (21 Nov 2026): the picture all but freezes as a thunderous shot is struck or a
+ * crunching tackle goes in, so big contacts land with weight.
+ * 18 Dec 2026: cut to about one frame (~16 ms) and straight back to full speed, so it reads as
+ * impact, not as input lag (it was 45-90 ms held plus an ease back).
  * Offline only (an online match can't wait), and only with Settings > Camera > Big moments on.
  */
 export const HIT_STOP = {
-  strike: { speed: 0.04, hold: 0.07, ease: 0.07 },
-  tackle: { speed: 0.12, hold: 0.045, ease: 0.05 },
-  woodwork: { speed: 0.03, hold: 0.09, ease: 0.05 },
+  strike: { speed: 0.04, hold: 0.016, ease: 0 },
+  tackle: { speed: 0.12, hold: 0.016, ease: 0 },
+  woodwork: { speed: 0.03, hold: 0.016, ease: 0 },
 } as const satisfies Record<string, SlowMoShape>;
 
 export class SlowMo {
@@ -49,9 +51,12 @@ export class SlowMo {
   scale(dt: number): number {
     const s = this.shape;
     if (!s) return 1;
+    // A frame that starts inside the hold plays at the held speed, so a one-frame hold (~16 ms)
+    // freezes one frame at 60 fps (two at 120 fps) whatever the exact frame time.
+    const before = this.t;
     this.t += dt;
-    if (this.t < s.hold) return s.speed;
-    const e = (this.t - s.hold) / s.ease;
+    if (before < s.hold) return s.speed;
+    const e = s.ease > 0 ? (this.t - s.hold) / s.ease : 1;
     if (e >= 1) { this.shape = null; return 1; }
     return s.speed + (1 - s.speed) * e * e * (3 - 2 * e);
   }

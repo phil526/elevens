@@ -52,6 +52,27 @@ describe('hit-stop', () => {
       expect(shape.hold + shape.ease).toBeLessThan(0.2);
     }
   });
+  it('lasts about one frame (18 Dec 2026), so it never feels like input lag', () => {
+    for (const shape of Object.values(HIT_STOP)) {
+      expect(shape.hold + shape.ease).toBeLessThanOrEqual(0.025);
+      // 60 fps: one frozen frame, then full speed
+      const a = new SlowMo();
+      a.start(shape);
+      expect(a.scale(1 / 60)).toBeLessThan(0.2);
+      expect(a.scale(1 / 60)).toBe(1);
+      // 120 fps: two frozen frames (~16 ms), then full speed
+      const b = new SlowMo();
+      b.start(shape);
+      expect(b.scale(1 / 120)).toBeLessThan(0.2);
+      expect(b.scale(1 / 120)).toBeLessThan(0.2);
+      expect(b.scale(1 / 120)).toBe(1);
+      // 30 fps: still one frozen frame
+      const c = new SlowMo();
+      c.start(shape);
+      expect(c.scale(1 / 30)).toBeLessThan(0.2);
+      expect(c.scale(1 / 30)).toBe(1);
+    }
+  });
   it('is far shorter than the slow motion after a goal', () => {
     expect(HIT_STOP.strike.hold).toBeLessThan(SLOW_MO.goal.hold / 10);
   });

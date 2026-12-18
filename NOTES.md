@@ -201,3 +201,8 @@ Thread "Test Kimodo animations for Elevens". Philip tested NVIDIA Kimodo (text-t
 - Checks: tests/anims7.test.ts (Kimodo block); `MOTION_ONLY=limp,limpEven,limpSlowEven,backwalk,backjog,backpedal node scripts/shots-anims7.mjs <tag>` (Even = player 8, the Kimodo limp).
 - How the clips were made (demo, BVH capture, retarget via the NPZ T-pose offsets): project files elevens/kimodo-test/ and memory elevens-kimodo-test-dec02.
 
+
+## 18 Dec 2026: one-frame hit-stop
+- `HIT_STOP` (src/client/slowmo.ts) strike / tackle / woodwork now hold ~16 ms with no ease (were 45-90 ms + 50-70 ms ease back), so big contacts read as impact, not input lag. `SlowMo.scale` plays a frame at the held speed when the frame *starts* inside the hold (one frame at 60 fps, two at 120 fps) and handles `ease: 0`.
+- Unchanged: goal and woodwork slow motion (`SLOW_MO`).
+- Tests 725/725 (new one-frame test in tests/polish21.test.ts); `node scripts/e2e-polish21.mjs` 30/30 with a new frame-count check (frames=2 incl. the rAF that starts it).

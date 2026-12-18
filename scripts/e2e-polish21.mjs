@@ -74,6 +74,15 @@ try {
   });
   check('a thunderous shot freezes play for a split second and punches the camera in', imp.hit && imp.punch > 0, JSON.stringify(imp));
   check('the hit-stop is over a moment later', await until(() => !window.__elevens.hitStop.active, null, 3000));
+  // 18 Dec 2026: the freeze lasts about one frame, so it never feels like input lag.
+  const frames = await M(async () => {
+    const a = window.__elevens;
+    a.bigMoments(a.session, [{ id: 2, tick: 0, type: 'kick', text: 'shot', power: 30, team: 0 }]);
+    let n = 0;
+    while (a.hitStop.active && n < 30) { await new Promise((ok) => requestAnimationFrame(() => ok())); n++; }
+    return n;
+  });
+  check('the hit-stop lasts about one frame', frames >= 1 && frames <= 3, `frames=${frames}`);
   const pops = await M(async () => { const a = window.__elevens; const before = a.hud.pops; a.session.match.score[0]++; await new Promise((ok) => setTimeout(ok, 1300)); return { before, after: a.hud.pops, cls: document.querySelector('.scorebug .sc')?.className, up: document.querySelectorAll('.scorebug .sc span.up').length }; });
   check('a goal pops the score in the score bug', pops.after === pops.before + 1 && /pop/.test(pops.cls) && pops.up === 1, JSON.stringify(pops));
   check('the woodwork rings (clang plays without errors)', await M(() => { try { window.__elevens.audio.post(10, 25); return true; } catch { return false; } }));
