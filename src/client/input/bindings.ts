@@ -59,7 +59,7 @@ export function defaultBindings(): ControlBindings {
     pad: {
       up: [], down: [], left: [], right: [],
       // RB is close control (19 Nov 2026; it was a second sprint button): sprint stays on RT.
-      pass: [0], lob: [1], shoot: [2], through: [3], switch: [4], sprint: [7], close: [5], jockey: [6],
+      pass: [0], lob: [2], shoot: [1], through: [3], switch: [4], sprint: [7], close: [5], jockey: [6],
       trap: [8], pause: [9], teamPress: [10], skill: [11], keeper: [], plan: [], help: [],
     },
     // Mouse and keyboard: point to run, left click passes, right click shoots, A long ball, S through ball.
@@ -107,6 +107,13 @@ export function cleanBindings(raw: unknown): ControlBindings {
   const d = defaultBindings();
   if (!raw || typeof raw !== 'object') return d;
   const r = raw as { keys?: Record<string, unknown>; pad?: Record<string, unknown>; mouse?: Record<string, unknown> };
+  // Change a saved copy of the factory pad, but never a custom layout.
+  if (r.pad && typeof r.pad === 'object') {
+    const prior = { ...d.pad, lob: [1], shoot: [2] };
+    if (Object.keys(prior).every(a => JSON.stringify(r.pad?.[a]) === JSON.stringify(prior[a as BindAction]))) {
+      r.pad = { ...r.pad, lob: [2], shoot: [1] };
+    }
+  }
   // Close control (19 Nov 2026) took RB from sprint: a saved pad table from before keeps sprint on RT only.
   if (r.pad && typeof r.pad === 'object' && !Array.isArray(r.pad.close) && Array.isArray(r.pad.sprint) && r.pad.sprint.includes(5) && r.pad.sprint.length > 1) {
     r.pad = { ...r.pad, sprint: (r.pad.sprint as unknown[]).filter((b) => b !== 5) };

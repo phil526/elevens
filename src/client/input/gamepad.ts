@@ -76,7 +76,7 @@ export class GamepadSource implements InputSource {
   /** Which buttons trigger each action (Settings → Controls). */
   bindings: ControlBindings = defaultBindings();
   onChange: (connected: boolean, id: string) => void = () => {};
-  constructor(private getPads: () => (PadLike | null)[] = () => (navigator.getGamepads ? Array.from(navigator.getGamepads()) : [])) {}
+  constructor(private getPads: () => (PadLike | null)[] = () => (navigator.getGamepads ? Array.from(((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads())) : [])) {}
 
   /** Indices of every connected pad (local multiplayer). */
   connectedIndices(): number[] {

@@ -24,6 +24,16 @@ describe('control bindings', () => {
     expect(defaultBindings().pad.sprint).toEqual([7]);
     expect(defaultBindings().pad.close).toEqual([5]); // RB: close control (19 Nov 2026)
   });
+  it('uses B to shoot and X for crosses, updating only the previous factory pad layout', () => {
+    const old = defaultBindings();
+    expect(old.pad.shoot).toEqual([1]);
+    expect(old.pad.lob).toEqual([2]);
+    old.pad.shoot = [2]; old.pad.lob = [1];
+    const custom = structuredClone(old);
+    custom.pad.skill = []; custom.pad.teamPress = [11];
+    expect(cleanBindings(old).pad).toEqual(defaultBindings().pad);
+    expect(cleanBindings(custom).pad).toEqual(custom.pad);
+  });
   it('a key already in use swaps with the slot being changed', () => {
     const b = defaultBindings();
     const r = assign(b, 'keys', 'pass', 0, 'KeyL'); // L was shoot
@@ -43,9 +53,9 @@ describe('control bindings', () => {
   });
   it('controller buttons swap the same way and moving within an action swaps slots', () => {
     const b = defaultBindings();
-    assign(b, 'pad', 'shoot', 0, 0); // A to shoot, X to pass
+    assign(b, 'pad', 'shoot', 0, 0); // A to shoot, B to pass
     expect(b.pad.shoot).toEqual([0]);
-    expect(b.pad.pass).toEqual([2]);
+    expect(b.pad.pass).toEqual([1]);
     b.pad.sprint = [7, 5]; b.pad.close = [];
     assign(b, 'pad', 'sprint', 0, 5); // RB into the first sprint slot
     expect(b.pad.sprint).toEqual([5, 7]);
@@ -109,7 +119,7 @@ describe('remapped devices', () => {
     const pad = fakePad();
     const g = new GamepadSource(() => [pad]);
     g.bindings = defaultBindings();
-    assign(g.bindings, 'pad', 'shoot', 0, 0); // A shoots, X passes
+    assign(g.bindings, 'pad', 'shoot', 0, 0); // A shoots, B passes
     pad.buttons[0].pressed = true;
     const r = g.read();
     expect(r.shoot).toBe(true);

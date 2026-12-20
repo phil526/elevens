@@ -493,7 +493,7 @@ export class App {
 
   /** Any controller button skips a cinematic (on the press, not while held). */
   private skipFromPad() {
-    const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    const pads = typeof navigator.getGamepads === 'function' ? ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads()) : [];
     let down = false;
     for (const p of pads) if (p) for (const b of p.buttons) if (b.pressed) down = true;
     if (down && !this.padSkip && this.overlay === 'none') { if (this.tv.holding) this.tv.skip(); else this.cine.skip(); }
@@ -2688,7 +2688,7 @@ export class App {
     r.cine = this.photo.update(reviewing ? 0 : dt);
     r.render(v, 0.0001, this.settings.camera, { localTeams: [], receiver: -1, showNext: false, playerRing: false, highContrast: false, hideMarkers: true });
     // Controller buttons: A take, B back, X filter, Y show or hide the panel.
-    const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    const pads = typeof navigator.getGamepads === 'function' ? ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads()) : [];
     const b = { a: false, b: false, x: false, y: false };
     for (const p of pads) if (p) { b.a ||= !!p.buttons[0]?.pressed; b.b ||= !!p.buttons[1]?.pressed; b.x ||= !!p.buttons[2]?.pressed; b.y ||= !!p.buttons[3]?.pressed; }
     const pr = this.photoPrev;

@@ -31,7 +31,7 @@ describe('controller keeps working after input is cleared (matches on PC)', () =
     const g = new GamepadSource(() => [pad]);
     g.clear();
     g.read();
-    press(pad, 2); // X shoots
+    press(pad, 1); // B shoots
     expect(g.read().shoot).toBe(true);
   });
   it('a trigger axis resting at -1 (no standard mapping) is not read as a stick and does not block play', () => {

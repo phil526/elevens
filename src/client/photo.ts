@@ -56,7 +56,7 @@ export class PhotoMode {
       ox: k('KeyL') - k('KeyJ'), oy: k('KeyI') - k('KeyK'),
       zoom: k('KeyE') - k('KeyQ'), lift: k('KeyR') - k('KeyF'),
     };
-    const pads = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    const pads = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' ? ((globalThis as typeof globalThis & { TrocaderoPad?: { read(): ReturnType<Navigator['getGamepads']> } }).TrocaderoPad?.read() ?? navigator.getGamepads()) : [];
     const dz = (v: number) => (Math.abs(v) < 0.15 ? 0 : v);
     for (const p of pads) {
       if (!p) continue;
