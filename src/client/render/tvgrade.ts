@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 
 /** The grade's strengths (display-referred, 0..1). */
-export const TV_GRADE = { lift: 0.022, toe: 0.55, contrast: 1.05, sat: 1.1, warm: 0.014, cool: 0.016, shoulder: 0.9 } as const;
+export const TV_GRADE = { lift: 0.022, toe: 0.55, contrast: 1.1, sat: 1.14, warm: 0.014, cool: 0.016, shoulder: 0.9 } as const;
 
 const GLSL = /* glsl */ `
 vec3 CustomToneMapping( vec3 color ) {

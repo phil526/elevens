@@ -200,7 +200,7 @@ float mowGrain(vec2 w, vec3 toCam, float pat) {
     float c = mod(m.x, bw * 3.0);
     dir = c < bw * 2.0 ? 1.0 : -1.0;
   }
-  return dir * (0.07 + 0.045 * view);
+  return dir * (0.095 + 0.06 * view);
 }
 `;
 
@@ -260,6 +260,10 @@ float gNoise(vec2 p) {
   float grain = mowGrain(w, toCam, uMow);
   float n = gNoise(w * 0.35) * 0.6 + gNoise(w * 1.7) * 0.4;
   diffuseColor.rgb *= (1.0 + grain * uStripe) * (0.95 + 0.1 * n);
+  // Broadcast turf: a deeper, richer green than the raw texture, with broad patches of slightly
+  // darker and lighter grass across the pitch (as a real surface under the lights).
+  float big = gNoise(w * 0.045) * 0.65 + gNoise(w * 0.11) * 0.35;
+  diffuseColor.rgb *= vec3(0.84, 0.92, 0.8) * (0.93 + 0.14 * big);
   ${detail ? `// Fine blade detail fades in near the camera.
   float camD = length(cameraPosition - vGrassW);
   float near = 1.0 - smoothstep(8.0, 45.0, camD);

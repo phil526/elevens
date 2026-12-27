@@ -23,8 +23,11 @@ export const CELEB = {
   maxRun: 19, // metres
   slide: 3.4, // knee slide, metres
   slideTime: 1.15,
-  mateSpeed: 6.6,
+  mateSpeed: 7.2,
   mates: 4,
+  pileIn: 0.25, // the first teammate reaches him this long after he stops
+  pileGap: 0.22, // and the next ones this far apart
+  mateFar: 24, // metres: the furthest start for a teammate
   arc: 0.3, // the aeroplane's curve, as a share of the run
   dancers: 2, // teammates either side of him in the dance line
   clear: 5, // other players are kept this far from the celebration
@@ -47,6 +50,8 @@ export interface CelebPlan {
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+/** Keep a point on the grass (a little past the lines is fine, never into the boards). */
+const clampPitch = (q: XZ): XZ => ({ x: Math.max(-PITCH.halfLength - 1.5, Math.min(PITCH.halfLength + 1.5, q.x)), z: Math.max(-PITCH.halfWidth - 1.5, Math.min(PITCH.halfWidth + 1.5, q.z)) });
 const smooth = (x: number) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
 
 /** Which celebration for this goal: varied by the scorer and the number of goals so far. */
@@ -78,11 +83,12 @@ export function planCelebration(live: ViewState, scorer: number, team: 0 | 1, ki
   const out = Math.abs(slideTo.z) > W - 9 ? Math.atan2(Math.sign(slideTo.z), 0) : Math.atan2(0, side);
   const face = kind === 'kneeSlide' ? runFace : kind === 'badgeKiss' ? out : Math.atan2(-slideTo.z, -slideTo.x);
   const centre = { ...slideTo };
-  // The nearest teammates chase him (not the keeper).
+  // The nearest teammates chase him (not the keeper). The celebration is a cut away from the live
+  // play, so they start a few strides off (behind him as the camera sees it) and pile in within a
+  // second of him stopping, rather than jogging in from 40 m away.
   const near = live.players
     .filter((p) => p.team === team && p.id !== scorer && !p.off && p.role !== 'GK')
     .map((p) => ({ p, d: Math.hypot(p.pos.x - centre.x, p.pos.z - centre.z) }))
-    .filter((q) => q.d < 60)
     .sort((a, b) => a.d - b.d)
     .slice(0, kind === 'huddle' ? CELEB.mates + 1 : CELEB.mates);
   const mates: Mate[] = near.map(({ p }, i) => {
@@ -101,20 +107,22 @@ export function planCelebration(live: ViewState, scorer: number, team: 0 | 1, ki
       const n = near.length + 1, a = face + ((i + 1) / n) * Math.PI * 2;
       slot = { x: centre.x + Math.cos(a) * 0.62, z: centre.z + Math.sin(a) * 0.62 };
     } else {
-      // Round him on the pitch side, a little apart (behind the line for a dance, so the camera sees it).
-      const back = Math.atan2(-centre.z, -centre.x) + (kind === 'dance' ? Math.PI : 0);
-      const a = back + (i - (near.length - 1) / 2) * 0.62;
-      const r = 1.05 + (i % 2) * 0.35;
+      // Beside and behind him as the camera (in front of him) sees it, so every face is in shot.
+      const a = face + Math.PI + (i - (near.length - 1) / 2) * 0.78;
+      const r = 1.05 + (i % 2) * 0.4;
       slot = { x: centre.x + Math.cos(a) * r, z: centre.z + Math.sin(a) * r };
     }
-    const d0 = Math.hypot(slot.x - p.pos.x, slot.z - p.pos.z);
-    const t0 = 0.2 + i * 0.18;
-    const t1 = t0 + d0 / CELEB.mateSpeed;
+    // Arrive just after him, one after another, from behind and either side of him.
+    const t0 = 0.05;
+    const t1 = runEnd + CELEB.pileIn + i * CELEB.pileGap;
+    const d0 = Math.min(CELEB.mateFar, Math.max(3, CELEB.mateSpeed * (t1 - t0)));
+    const away = face + Math.PI + (i - (near.length - 1) / 2) * 0.55 + (i % 2 ? 0.2 : -0.2);
+    const from = clampPitch({ x: slot.x + Math.cos(away) * d0, z: slot.z + Math.sin(away) * d0 });
     const toC = Math.atan2(centre.z - slot.z, centre.x - slot.x);
     const kinds: ReactionKind[] = ['armsUp', 'fistPump', 'highFive', 'clap'];
     const dancer = kind === 'dance' && i < CELEB.dancers;
     const mk: ReactionKind = kind === 'huddle' ? 'huddle' : kind === 'bow' ? 'bow' : dancer ? 'dance' : kinds[i % kinds.length];
-    return { id: p.id, from: { x: p.pos.x, z: p.pos.z }, to: slot, t0, t1, face: dancer ? face : toC, kind: mk };
+    return { id: p.id, from, to: slot, t0, t1, face: dancer ? face : toC, kind: mk };
   });
   if (kind === 'huddle') {
     // The scorer stands in the ring.
@@ -224,26 +232,39 @@ export function stageCelebration(live: ViewState, plan: CelebPlan, t: number): V
 }
 
 /**
- * The camera: low and close on the pitch side of the scorer, the fans behind him, following the
- * run and swinging slowly round him; higher for a huddle. `state` keeps the smoothing.
+ * The camera, as a TV director shoots it: during the run it backs away in front of the scorer at
+ * chest height so he sprints at the lens, face in shot; once he stops it settles a few metres in
+ * front of him (the way he faces), widening a touch as his teammates pile in behind and round him.
+ * Low for a knee slide, higher for a huddle. `state` keeps the smoothing.
  */
 export function celebrationShot(plan: CelebPlan, t: number, view: ViewState, state: { pos: THREE.Vector3; look: THREE.Vector3 }, dt: number): CineShot {
   const sp = view.players[plan.scorer].pos;
-  // Focus: the scorer, then the middle of the group as they arrive.
-  let fx = sp.x, fz = sp.z, n = 1;
-  for (const m of plan.mates) if (t > m.t1 - 0.3) { const q = view.players[m.id].pos; fx += q.x; fz += q.z; n++; }
+  // Who is in the group by now (the scorer counts twice: he stays the centre of the shot).
+  let fx = sp.x * 2, fz = sp.z * 2, n = 2, arrived = 0;
+  for (const m of plan.mates) if (t > m.t1 - 0.25) { const q = view.players[m.id].pos; fx += q.x; fz += q.z; n++; arrived++; }
   fx /= n; fz /= n;
   const huddle = plan.kind === 'huddle';
-  const low = (plan.kind === 'kneeSlide' || plan.kind === 'kneelSky') && t > plan.runEnd;
-  const wide = plan.kind === 'dance' || plan.kind === 'bow' ? 1.6 : 0;
-  const back = Math.atan2(-fz, -fx * 0.6); // towards the middle of the pitch
-  const swing = -0.55 + 1.1 * smooth(t / CELEB.length);
-  const a = back + swing;
-  const dist = huddle ? 4.4 - 0.6 * smooth(t / CELEB.length) : 6.4 + wide - 1.6 * smooth((t - 1) / 3);
-  const h = huddle ? 3.3 : low ? 1.25 : 1.6 + wide * 0.3;
-  const want = new THREE.Vector3(fx + Math.cos(a) * dist, h, fz + Math.sin(a) * dist);
-  const look = new THREE.Vector3(fx, huddle || low ? 0.85 : 1.15, fz);
-  const k = 1 - Math.exp(-dt * 5);
-  if (state.pos.lengthSq() === 0) { state.pos.copy(want); state.look.copy(look); } else { state.pos.lerp(want, k); state.look.lerp(look, Math.min(1, k * 1.5)); }
-  return { pos: { x: state.pos.x, y: state.pos.y, z: state.pos.z }, look: { x: state.look.x, y: state.look.y, z: state.look.z }, fov: 44, near: 0.08 };
+  const kneel = (plan.kind === 'kneeSlide' || plan.kind === 'kneelSky') && t > plan.runEnd;
+  const line = plan.kind === 'dance' || plan.kind === 'bow';
+  // During the run: ahead of him, a little to the pitch side, backing away as he comes.
+  const run = Math.atan2(plan.to.z - plan.from.z, plan.to.x - plan.from.x);
+  const toMid = Math.atan2(-sp.z, -sp.x);
+  const lean = Math.sin(toMid - run) >= 0 ? 0.42 : -0.42;
+  const runA = run + lean;
+  const ax = sp.x + Math.cos(runA) * 5.6, az = sp.z + Math.sin(runA) * 5.6;
+  // Once there: in front of him, slowly drifting round.
+  const f = plan.face + 0.22 - 0.4 * smooth((t - plan.runEnd) / (CELEB.length - plan.runEnd));
+  const dist = huddle ? 4.3 : kneel ? 3.7 : line ? 5.6 : 3.9 + Math.min(1.3, arrived * 0.32);
+  const bx = fx + Math.cos(f) * dist, bz = fz + Math.sin(f) * dist;
+  const w = smooth((t - plan.runEnd + 0.3) / 1.1);
+  const h = huddle ? 2.5 : kneel ? 1.05 : 1.5;
+  const want = new THREE.Vector3(ax + (bx - ax) * w, 1.5 + (h - 1.5) * w, az + (bz - az) * w);
+  // Never into the advertising boards or the stand.
+  want.x = Math.max(-PITCH.halfLength - 3, Math.min(PITCH.halfLength + 3, want.x));
+  want.z = Math.max(-PITCH.halfWidth - 3, Math.min(PITCH.halfWidth + 3, want.z));
+  const lx = sp.x + (fx - sp.x) * w, lz = sp.z + (fz - sp.z) * w;
+  const look = new THREE.Vector3(lx, huddle ? 1.0 : kneel ? 0.95 : 1.3, lz);
+  const k = 1 - Math.exp(-dt * 4);
+  if (state.pos.lengthSq() === 0) { state.pos.copy(want); state.look.copy(look); } else { state.pos.lerp(want, k); state.look.lerp(look, Math.min(1, k * 1.6)); }
+  return { pos: { x: state.pos.x, y: state.pos.y, z: state.pos.z }, look: { x: state.look.x, y: state.look.y, z: state.look.z }, fov: 36, near: 0.08 };
 }

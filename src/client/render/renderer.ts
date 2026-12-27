@@ -530,7 +530,8 @@ export class GameRenderer {
     for (const h of this.halos) { (h.material as THREE.SpriteMaterial).opacity = L.halo * (this.composer ? 0.6 : 1); h.visible = L.halo > 0; }
     // TV look: a soft glow round bright kits, lines and the sky as well as the lamps.
     const tvg = this.gfx.tvGrade !== false;
-    if (this.bloom) { this.bloom.strength = L.bloom + (tvg ? 0.07 : 0); this.bloom.threshold = tvg ? 0.92 : 1.1; }
+    // (Threshold above the pitch lines' white, so the lines stay crisp instead of glowing.)
+    if (this.bloom) { this.bloom.strength = L.bloom + (tvg ? 0.05 : 0); this.bloom.threshold = tvg ? 0.98 : 1.1; }
     // Rain on the lens spreads the glare.
     this.glareK = L.glare * (this.weather === 'rain' ? 1.3 : 1);
     // Haze in the floodlights: a night match most, dusk a little; rain and snow catch the light.
@@ -1388,7 +1389,8 @@ export class GameRenderer {
       if (!m) return;
       // Sent-off players leave the pitch.
       m.root.visible = !p.off;
-      this.blobs[i].visible = !p.off;
+      // The round blob only stands in for a shadow when real shadows are off.
+      this.blobs[i].visible = !p.off && !this.renderer.shadowMap.enabled;
       if (p.off) return;
       // A teammate calling for the ball puts an arm up (only outside cinematics, never over a reaction).
       if (p.calling && !this.cine && view.phase === 'play') this.reactions.hold(i, 'call', 0.5);

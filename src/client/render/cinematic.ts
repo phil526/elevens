@@ -226,9 +226,46 @@ export function stageReplay(live: ViewState, s: Snap): ViewState {
 export const REPLAY = {
   before: 3.6, // seconds shown before the ball crosses the line
   after: 0.9, // and after
-  speed: 0.62, // slow motion
+  speed: 0.62, // slow motion (the net cam)
   delay: 1.1, // live celebration before the replay starts
 };
+
+export type ReplayCam = 'touchline' | 'reverse' | 'net';
+/**
+ * The goal replay as a TV director cuts it (27 Dec): the whole move from a low touchline camera
+ * tracking play, the finish again from high behind the goal in slow motion, then the ball going in
+ * from inside the net, slowest of all. `from`/`to` are seconds from the goal (negative = before).
+ */
+export const REPLAY_ANGLES: readonly { cam: ReplayCam; from: number; to: number; speed: number }[] = [
+  { cam: 'touchline', from: -3.6, to: 0.5, speed: 0.85 },
+  { cam: 'reverse', from: -1.7, to: 0.6, speed: 0.45 },
+  { cam: 'net', from: -1.0, to: 0.9, speed: 0.4 },
+];
+
+/** Low on the near touchline, a few metres behind play, tracking the ball with a long lens. */
+export function touchlineShot(side: number, ball: V3, look: THREE.Vector3, dt: number): CineShot {
+  const L = PITCH.halfLength, W = PITCH.halfWidth;
+  const target = new THREE.Vector3(Math.max(-L - 1, Math.min(L + 1, ball.x)), Math.max(0.5, Math.min(ball.y, 5)), Math.max(-W, Math.min(W, ball.z)));
+  if (look.lengthSq() === 0) look.copy(target);
+  else look.lerp(target, 1 - Math.exp(-dt * 4));
+  const pos = { x: Math.max(-L - 2, Math.min(L + 2, look.x - side * 9)), y: 1.6, z: W + 2.6 };
+  const d = Math.hypot(look.x - pos.x, look.z - pos.z);
+  // Keep the players a similar size whatever the distance across the pitch.
+  const fov = Math.max(16, Math.min(40, THREE.MathUtils.radToDeg(2 * Math.atan(7.5 / Math.max(1, d)))));
+  return { pos, look: { x: look.x, y: look.y, z: look.z }, fov, near: 0.1 };
+}
+
+/** High behind the goal (inside the boards), looking back up the pitch at the finish. */
+export function reverseShot(side: number, goalZ: number, ball: V3, look: THREE.Vector3, dt: number): CineShot {
+  const L = PITCH.halfLength;
+  const target = new THREE.Vector3(ball.x, Math.max(0.4, Math.min(ball.y, 4)), ball.z);
+  if (look.lengthSq() === 0) look.copy(target);
+  else look.lerp(target, 1 - Math.exp(-dt * 5));
+  const pos = { x: side * (L + 4.2), y: 4.6, z: goalZ >= 0 ? -5.5 : 5.5 };
+  const d = Math.hypot(look.x - pos.x, look.y - pos.y, look.z - pos.z);
+  const fov = Math.max(18, Math.min(42, THREE.MathUtils.radToDeg(2 * Math.atan(9 / Math.max(1, d)))));
+  return { pos, look: { x: look.x, y: look.y, z: look.z }, fov, near: 0.1 };
+}
 
 /**
  * Net cam: inside the goal, in the corner away from where the ball goes in, looking out

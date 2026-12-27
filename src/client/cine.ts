@@ -5,7 +5,10 @@
 import * as THREE from 'three';
 import { introLights } from './render/haze';
 import type { GameRenderer } from './render/renderer';
-import { INTRO, INTRO_LENGTH, REPLAY, ReplayRecorder, goalSideOf, snapOf, introFrame, netCamShot, stageIntro, stageReplay, type Snap, type TunnelInfo } from './render/cinematic';
+import { INTRO, INTRO_LENGTH, REPLAY, REPLAY_ANGLES, ReplayRecorder, goalSideOf, snapOf, introFrame, netCamShot, reverseShot, stageIntro, stageReplay, touchlineShot, type Snap, type TunnelInfo } from './render/cinematic';
+import { badgeFor } from '../shared/teams';
+import { drawBadge } from './render/badgetex';
+import { minuteText } from '../shared/snapshot';
 import type { ViewState } from './view';
 import { TROPHY, stageTrophy, trophyShot } from './render/ceremony';
 import { AERIAL, AERIAL_LENGTH, aerialShot } from './render/blimp';
@@ -61,7 +64,9 @@ export class CineDirector {
   readonly cuts = new CutawayDirector();
   private cut: { shots: CutShot[]; t: number; len: number; i: number; r: GameRenderer } | null = null;
   private nameEl: HTMLElement;
-  private replay: { t0: number; t1: number; tg: number; side: number; z: number; look: THREE.Vector3; shown: boolean } | null = null;
+  /** The broadcast goal caption shown over the celebration (crest, scorer, minute, score). */
+  private l3El: HTMLElement;
+  private replay: { t0: number; t1: number; tg: number; side: number; z: number; look: THREE.Vector3; shown: boolean; seg: number; segT: number } | null = null;
   private tunnel: TunnelInfo = { x: 0, z: -43, dir: 1 };
   private fadeIn = 0; // fade back to the match camera
   private cheered = false;
@@ -85,7 +90,7 @@ export class CineDirector {
   constructor(host: HTMLElement) {
     this.el = document.createElement('div');
     this.el.className = 'cine';
-    this.el.innerHTML = `<div class="cine-fade"></div><div class="cine-flash"></div><div class="cine-cap"></div><div class="cine-tag"><i></i><span>REPLAY</span></div><div class="cine-goal">GOAL!</div><div class="cine-skip">Press any button to skip</div><div class="cine-name"><b></b><small></small></div>`;
+    this.el.innerHTML = `<div class="cine-fade"></div><div class="cine-flash"></div><div class="cine-cap"></div><div class="cine-tag"><i></i><span>REPLAY</span></div><div class="cine-goal">GOAL!</div><div class="cine-skip">Press any button to skip</div><div class="cine-name"><b></b><small></small></div><div class="cine-l3"><canvas width="96" height="96"></canvas><div><p><b>GOAL</b><em></em><span></span><i></i></p><p class="l3-sc"><span></span><b></b><span></span></p></div></div>`;
     host.insertBefore(this.el, document.getElementById('ui')); // under menus, over the HUD
     this.fadeEl = this.el.querySelector('.cine-fade')!;
     this.flashEl = this.el.querySelector('.cine-flash')!;
@@ -94,6 +99,7 @@ export class CineDirector {
     this.goalEl = this.el.querySelector('.cine-goal')!;
     this.skipEl = this.el.querySelector('.cine-skip')!;
     this.nameEl = this.el.querySelector('.cine-name')!;
+    this.l3El = this.el.querySelector('.cine-l3')!;
   }
 
   get active() { return this.mode !== 'none'; }
@@ -360,6 +366,7 @@ export class CineDirector {
     this.reel = null;
     if (this.trophy) { this.trophy.r.stopCeremony(); this.trophy.r.reactions.reset(); this.trophy = null; }
     if (this.celeb) { this.celeb.r.cineReactions = false; this.celeb = null; }
+    this.l3El.classList.remove('show');
     if (this.varPlay) { this.varPlay.r.varLines.show(null); this.varPlay = null; this.tagEl.querySelector('span')!.textContent = 'REPLAY'; }
     if (this.cut) { this.cut.r.cineReactions = false; this.cut = null; this.nameEl.classList.remove('show'); }
     if (this.introR) { this.introR.cineReactions = false; this.introR.mascotMode = null; this.introR.officialStage = null; this.introR.reactions.reset(); this.introR = null; }
@@ -443,17 +450,29 @@ export class CineDirector {
     if (this.mode === 'aerial') return this.aerialFrame(live, dt, r);
     if (this.mode === 'var') return this.varFrame(live, dt, r);
     if (this.mode === 'cutaway') return this.cutFrame(live, dt, r);
-    // Replay: slow motion through the recorded moment, from inside the goal.
+    // Replay: the goal again from three angles (REPLAY_ANGLES), each slower than the last.
     const rp = this.replay!;
-    const rt = rp.t0 + this.t * REPLAY.speed;
-    if (rt >= rp.t1) { this.end(true); r.cine = null; return null; }
+    rp.segT += dt;
+    let a = REPLAY_ANGLES[rp.seg];
+    const span = (q: typeof a) => ({ from: Math.max(rp.t0, rp.tg + q.from), to: Math.min(rp.t1, rp.tg + q.to) });
+    let sp = span(a);
+    let rt = sp.from + rp.segT * a.speed;
+    if (rt >= sp.to) {
+      rp.seg++;
+      if (rp.seg >= REPLAY_ANGLES.length) { this.end(true); r.cine = null; return null; }
+      rp.segT = 0; rp.look.set(0, 0, 0);
+      a = REPLAY_ANGLES[rp.seg]; sp = span(a); rt = sp.from;
+    }
     const s = this.rec.at(rt)!;
-    const edge = Math.min(this.t / 0.35, (rp.t1 - rt) / (0.35 * REPLAY.speed), 1);
+    // A quick dip through black at each cut.
+    const edge = Math.min(rp.segT / 0.22, (sp.to - rt) / (0.22 * a.speed), 1);
     this.fadeEl.style.opacity = String(1 - Math.max(0, edge));
-    if (!rp.shown && rt >= rp.tg) { rp.shown = true; this.goalEl.classList.add('show'); }
+    // GOAL! as the ball goes in on the last angle (the net cam).
+    const goalNow = rp.seg === REPLAY_ANGLES.length - 1 && rt >= rp.tg;
+    if (goalNow !== rp.shown) { rp.shown = goalNow; this.goalEl.classList.toggle('show', goalNow); }
     r.setTunnelShot(false);
-    r.cine = netCamShot(rp.side, rp.z, s.ball.pos, rp.look, dt);
-    return { view: stageReplay(live, s), dt: dt * REPLAY.speed };
+    r.cine = a.cam === 'touchline' ? touchlineShot(rp.side, s.ball.pos, rp.look, dt) : a.cam === 'reverse' ? reverseShot(rp.side, rp.z, s.ball.pos, rp.look, dt) : netCamShot(rp.side, rp.z, s.ball.pos, rp.look, dt);
+    return { view: stageReplay(live, s), dt: dt * a.speed };
   }
 
   /** The pre-match ceremony, `this.t - INTRO_LENGTH` seconds in (render/prematch.ts). */
@@ -491,7 +510,7 @@ export class CineDirector {
     const g = this.rec.at(tg);
     if (!g || this.rec.first >= tg - 1) return false;
     const { side, z } = goalSideOf(g.ball.pos);
-    this.replay = { t0: Math.max(this.rec.first, tg - REPLAY.before), t1: Math.min(this.rec.last, tg + REPLAY.after), tg, side, z, look: new THREE.Vector3(), shown: false };
+    this.replay = { t0: Math.max(this.rec.first, tg - REPLAY.before), t1: Math.min(this.rec.last, tg + REPLAY.after), tg, side, z, look: new THREE.Vector3(), shown: false, seg: 0, segT: 0 };
     this.mode = 'replay';
     this.t = 0;
     this.el.className = 'cine on replay';
@@ -517,6 +536,7 @@ export class CineDirector {
     const kind = this.nextCeleb ?? (this.signature && this.signature.team === team ? this.signature.kind : celebKindFor(scorer, live.score[0] + live.score[1]));
     this.nextCeleb = null;
     const plan = planCelebration(live, scorer, team, kind);
+    this.fillGoalCaption(live, team, by.og ? -1 : scorer);
     this.celeb = { plan, t: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), r, replay: replayAfter };
     r.cineReactions = true;
     celebrationReactions(plan, r.reactions);
@@ -529,9 +549,28 @@ export class CineDirector {
     return true;
   }
 
+  /** Fill the goal caption: the scoring club's crest, GOAL, the scorer's number and name, the minute and the score. */
+  private fillGoalCaption(live: ViewState, team: 0 | 1, scorer: number) {
+    const el = this.l3El;
+    const club = live.teams[team];
+    const kit = club[live.kits[team]];
+    el.style.setProperty('--c', '#' + kit.shirt.toString(16).padStart(6, '0'));
+    const cv = el.querySelector('canvas')!;
+    const g = cv.getContext('2d');
+    if (g) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 96, 96); g.setTransform(0.8, 0, 0, 0.8, 8, 8); drawBadge(g, badgeFor(club), club.abbr); }
+    const p = scorer >= 0 ? live.players[scorer] : null;
+    const [em, who, min] = el.querySelectorAll('p:first-child em, p:first-child span, p:first-child i');
+    em.textContent = p ? String(p.def.number) : '';
+    who.textContent = p ? p.def.short.toUpperCase() : `${club.name.toUpperCase()} (OG)`;
+    min.textContent = minuteText(live.clock, live.half);
+    const [h, sc, aw] = el.querySelectorAll('.l3-sc span, .l3-sc b');
+    h.textContent = live.teams[0].name; sc.textContent = `${live.score[0]} – ${live.score[1]}`; aw.textContent = live.teams[1].name;
+  }
+
   private celebFrame(live: ViewState, dt: number, r: GameRenderer): { view: ViewState; dt: number } | null {
     const c = this.celeb!;
     c.t += dt;
+    this.l3El.classList.toggle('show', c.t > 0.9 && c.t < CELEB.length - 0.45);
     if (c.t >= CELEB.length) {
       // Straight into the replay (the match stays paused), or back to the match.
       const tg = this.goalAt;
