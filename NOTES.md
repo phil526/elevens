@@ -206,3 +206,17 @@ Thread "Test Kimodo animations for Elevens". Philip tested NVIDIA Kimodo (text-t
 - `HIT_STOP` (src/client/slowmo.ts) strike / tackle / woodwork now hold ~16 ms with no ease (were 45-90 ms + 50-70 ms ease back), so big contacts read as impact, not input lag. `SlowMo.scale` plays a frame at the held speed when the frame *starts* inside the hold (one frame at 60 fps, two at 120 fps) and handles `ease: 0`.
 - Unchanged: goal and woodwork slow motion (`SLOW_MO`).
 - Tests 725/725 (new one-frame test in tests/polish21.test.ts); `node scripts/e2e-polish21.mjs` 30/30 with a new frame-count check (frames=2 incl. the rAF that starts it).
+
+## 27 Dec 2026: ten visual gaps closed (vs Leo's "hyperrealistic" football clip)
+Thread "Close visual gaps in Elevens". Philip: "Do all 10." No credits spent.
+- **1 Celebration camera** (render/celebration.ts `celebrationShot`): runs ahead of the scorer, then sits in front of him (huddle 4.3 m, kneel 3.7 m, line 5.6 m), never closer than 3.3 m (2.9 kneeling), fov 36. handheld.ts springs substep so slow frames don't lag.
+- **2 Teammates pile in**: mates start behind the scorer and arrive `pileIn`/`pileGap` after the run (CELEB.mateSpeed 7.2, mateFar 24); slots beside and behind him so they face the camera.
+- **3 Kimodo celebration moves**: `public/models/anim-k{jump,slide,point,dance,ear,leap,plane,clap}.glb` (NVIDIA Kimodo demo, BVH captured in-page, retargeted with project files elevens/kimodo-test/tools, cut to loops). realplayer.ts `REACT_CLIPS`/`reactClipFor`/`reactClip()`: goal reactions kneeSlide, badgeKiss, cupEar, aeroplane, dance, armsUp, fistPump, clap play the clip (shot stage 'react') while the player stands (knee slide also while moving); the posed reaction takes over when he runs.
+- **4 Faces**: beards (shader `uBeard`, look.ts `beardFor`: a third stubble, a quarter full) and ~8% bleached blond (`hairFor`). Kit cache key elevens-kit5.
+- **5 Kits**: darker side panels and procedural cloth folds in the shirt shader.
+- **6 Grass and grade**: stronger mowing stripes, broadcast tint with large-scale variation; bloom only on real highlights (lines no longer glow); blob shadows off when shadow maps are on; tvgrade contrast 1.1, saturation 1.14; flare smoke alpha 0.28.
+- **7 Broadcast camera** lower and closer (camY 27, camZ W+30, 28 m in shot).
+- **8 Crowd** colours dimmer (0.64-0.96).
+- **9 Goal ends**: hexagon net texture, tilted sponsor mats beside each goal (stadium.ts `goalMats`), rounded capsule pitchside figures, kneeling photographers with lens.
+- **10 Replay + caption**: replay cuts touchline -> reverse -> net cam (cinematic.ts `REPLAY_ANGLES`, `touchlineShot`, `reverseShot`); GOAL! only on the net cam; `.cine-l3` broadcast caption (crest, GOAL, scorer, minute, score) during the celebration.
+- Checks: vitest 726/726 (whistle test timed out once under load, passes alone); check-xbox OK; celebration/replay stills via a scratch Playwright script (cine `nextCeleb`).
