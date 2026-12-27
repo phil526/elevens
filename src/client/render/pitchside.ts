@@ -36,7 +36,7 @@ export class Pitchside {
     const lam = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
     // Photographers: kneeling, a long lens to the eye.
     if (staff.photographers.length) {
-      const g = figure({ top: 0x2a2c31, bottom: 0x15171c, vest: 0xff7a00, pose: 'kneel', skin: 0xc68a5f, extra: [(h) => box(0.13, 0.13, 0.6, 0, h + 0.62, 0.38, 0x0d0d0d)] });
+      const g = figure({ top: 0x2a2c31, bottom: 0x15171c, vest: 0xff7a00, pose: 'kneel', skin: 0xc68a5f, extra: [(h) => box(0.15, 0.12, 0.13, 0, h + 0.75, 0.2, 0x1a1a1a), (h) => box(0.1, 0.1, 0.42, 0, h + 0.74, 0.47, 0x0d0d0d), (h) => box(0.11, 0.11, 0.05, 0, h + 0.74, 0.69, 0xd8d8d8)] });
       const mesh = new THREE.InstancedMesh(g, lam, staff.photographers.length);
       mesh.name = 'photographers';
       this.photo = { spots: staff.photographers, mesh, yaw: staff.photographers.map((s) => s.yaw) };

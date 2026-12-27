@@ -288,6 +288,20 @@ body.touch .hint { bottom: calc(250px + var(--safe-b)); }
 @keyframes cine-blink { 50% { opacity: 0.2; } }
 .cine-goal { position: absolute; top: 18%; left: 50%; transform: translate(-50%, 0) scale(0.6); font-size: clamp(44px, 10vw, 110px); font-weight: 900; letter-spacing: 0.08em; color: #fff; text-shadow: 0 4px 28px #000c; opacity: 0; transition: opacity 0.25s, transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
 .cine.replay .cine-goal.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+/* Broadcast goal caption over the celebration (27 Dec): crest block in the club colour, GOAL, number, name, minute; score strip below. */
+.cine-l3 { position: absolute; left: 50%; bottom: max(9%, 48px); display: flex; align-items: stretch; transform: translate(-50%, 16px); opacity: 0; transition: opacity 0.3s, transform 0.35s cubic-bezier(0.2, 1, 0.3, 1); filter: drop-shadow(0 6px 18px #0009); max-width: calc(100vw - 32px); pointer-events: none; }
+.cine-l3.show { opacity: 1; transform: translate(-50%, 0); }
+.cine-l3 canvas { width: clamp(52px, 7vw, 84px); height: auto; aspect-ratio: 1; background: var(--c, #c0202a); padding: 6px; box-sizing: border-box; }
+.cine-l3 > div { display: flex; flex-direction: column; min-width: min(60vw, 460px); }
+.cine-l3 p { margin: 0; display: flex; align-items: center; gap: 0.55em; }
+.cine-l3 p:first-child { flex: 1; padding: 0 1.1em; background: linear-gradient(180deg, #1a1d27, #0d0f15); color: #fff; font-size: clamp(16px, 2.4vw, 30px); text-transform: uppercase; }
+.cine-l3 p:first-child b { font-style: italic; font-weight: 900; letter-spacing: 0.02em; font-size: 1.25em; }
+.cine-l3 p:first-child em { font-style: normal; font-weight: 800; color: #f3c246; padding-left: 0.5em; border-left: 2px solid #ffffff40; }
+.cine-l3 p:first-child span { font-weight: 800; letter-spacing: 0.03em; }
+.cine-l3 p:first-child i { margin-left: auto; font-style: normal; font-weight: 700; opacity: 0.85; }
+.cine-l3 .l3-sc { justify-content: center; background: #f4f5f7; color: #11141b; font-size: clamp(10px, 1.2vw, 15px); font-weight: 700; padding: 0.25em 0.8em; }
+.cine-l3 .l3-sc span { flex: 1; text-align: center; }
+.cine-l3 .l3-sc b { background: #11141b; color: #fff; padding: 0.1em 0.7em; font-variant-numeric: tabular-nums; }
 .cine-name { position: absolute; left: max(24px, env(safe-area-inset-left)); bottom: max(13%, 64px); display: flex; flex-direction: column; gap: 2px; padding: 8px 22px 9px 14px; border-left: 4px solid var(--accent); background: linear-gradient(90deg, rgba(11, 15, 20, 0.9), rgba(11, 15, 20, 0.78) 80%, rgba(11, 15, 20, 0)); color: #fff; opacity: 0; transform: translateX(-14px); transition: opacity 0.3s, transform 0.3s; max-width: calc(100vw - 48px); }
 .cine:not(.cutaway) .cine-name { display: none; }
 .cine-name.show { opacity: 1; transform: none; }

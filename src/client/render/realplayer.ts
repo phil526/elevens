@@ -48,9 +48,31 @@ const WALK_POSTURE = { pelvis: 0, chest: 0.04, neck: 0.04, face: 0 } as const;
 // Game speeds (m/s) each locomotion clip represents: walk, jogging pace, sprinting.
 const LOCO_SPEED = { walk: 1.7, jog: 5.0, sprint: 7.9 } as const;
 // Captured one-shot actions: keeper side leap and jumping catch, jumping header, goal celebrations.
-const SHOTS = ['dive', 'catch', 'header', 'cheera', 'cheerb', 'cheerc'] as const;
+// 27 Dec 2026: eight celebration moves made with NVIDIA Kimodo (text-to-motion) play in place of the
+// posed goal reactions: a leaping punch, a knee slide, sky point and badge kiss, a dance, a cupped ear,
+// a jump with both fists up, the aeroplane and clapping above the head.
+const KCELEBS = ['kjump', 'kslide', 'kpoint', 'kdance', 'kear', 'kleap', 'kplane', 'kclap'] as const;
+const SHOTS = ['dive', 'catch', 'header', 'cheera', 'cheerb', 'cheerc', ...KCELEBS] as const;
 const CHEERS = ['cheera', 'cheerb', 'cheerc'] as const;
 type ShotName = (typeof SHOTS)[number];
+type KCeleb = (typeof KCELEBS)[number];
+/** Goal reactions played by a captured Kimodo clip when it is loaded: the clip(s) and whether it loops. */
+const REACT_CLIPS: Partial<Record<string, { clips: readonly KCeleb[]; loop: boolean; from?: number; moving?: boolean }>> = {
+  // The slide plays while he travels on his knees, from the moment he drops.
+  kneeSlide: { clips: ['kslide'], loop: false, from: 0.35, moving: true },
+  badgeKiss: { clips: ['kpoint'], loop: false },
+  cupEar: { clips: ['kear'], loop: false },
+  aeroplane: { clips: ['kplane'], loop: false },
+  dance: { clips: ['kdance'], loop: true },
+  armsUp: { clips: ['kleap', 'kjump'], loop: true },
+  fistPump: { clips: ['kjump'], loop: true },
+  clap: { clips: ['kclap'], loop: true },
+};
+/** The Kimodo clip (if any) a goal reaction plays (tests). */
+export function reactClipFor(kind: string, id: number): KCeleb | null {
+  const r = REACT_CLIPS[kind];
+  return r ? r.clips[id % r.clips.length] : null;
+}
 // Motion-captured gaits used in place of the walk (20 Nov 2026): limping after a knock, walking backwards.
 // 2 Dec 2026: two more made with NVIDIA Kimodo (text-to-motion), retargeted onto body A: a second
 // limp (half the players use it, so a knock doesn't look the same on everyone) and a backwards jog
@@ -683,7 +705,7 @@ export interface PlayerLookUniforms {
  * colour on the shared body; warmer, softer skin with a little rim light; hair with strands and
  * sheen; and mud and sweat that build up over the match.
  */
-function kitMaterial(body: Body, kit: Kit, keeper: boolean, boot = 0x15161a, person: { skin?: number; hair?: number; coat?: boolean } = {}): { material: THREE.MeshStandardMaterial; look: PlayerLookUniforms } {
+function kitMaterial(body: Body, kit: Kit, keeper: boolean, boot = 0x15161a, person: { skin?: number; hair?: number; coat?: boolean; beard?: number } = {}): { material: THREE.MeshStandardMaterial; look: PlayerLookUniforms } {
   const m = body.material.clone();
   const top = keeper ? kit.keeper : kit.shirt;
   // Skin tone relative to the body's own scan, kept within a modest range so textures stay natural.
@@ -722,6 +744,8 @@ function kitMaterial(body: Body, kit: Kit, keeper: boolean, boot = 0x15161a, per
     uHairCol: { value: new THREE.Color(person.hair ?? 0x1c1410) },
     uHairLum: { value: Math.max(0.04, body.face.hairLum) },
     uHinge: { value: new THREE.Vector2(body.face.hingeY, body.face.hingeZ) },
+    // Facial hair (27 Dec): 0 clean-shaven, ~0.45 stubble, 1 a full trimmed beard.
+    uBeard: { value: person.coat ? 0 : (person.beard ?? 0) },
     ...look,
   };
   const hasDetail = !!body.mesh.geometry.getAttribute('aKit');
@@ -796,6 +820,8 @@ uniform float kitBadgeOn;
 varying float vMirror;
 ${KIT_PATTERN_GLSL}
 uniform vec3 uSkinTint, uHairCol, uSkinCol;
+uniform vec2 uHinge;
+uniform float uBeard;
 uniform float uHairLum, uMud, uMudFront, uSweat, uMouth, uSoak, uSnow;
 uniform vec2 uGear, uLate;
 uniform vec4 uExpr;
@@ -829,7 +855,24 @@ float kNoise(vec3 p) {
             vec2 bu = vec2((vBind.x * vMirror - ${BADGE_SPOT.x.toFixed(3)}) / ${BADGE_SPOT.size.toFixed(3)} + 0.5, (vBind.y - ${BADGE_SPOT.y.toFixed(3)}) / ${BADGE_SPOT.size.toFixed(3)} + 0.5);
             if (bu.x > 0.0 && bu.x < 1.0 && bu.y > 0.0 && bu.y < 1.0) { vec4 bc = texture2D(kitBadge, bu); shirtC = mix(shirtC, bc.rgb, bc.a); }
           }
+          // Modern cut (27 Dec): darker side panels down the flanks, from the armpit to the hem.
+          if (kitCoat < 0.5) {
+            float ax = abs(vBind.x);
+            float panel = smoothstep(0.122, 0.13, ax) * (1.0 - smoothstep(1.38, 1.41, vBind.y)) * smoothstep(0.9, 0.93, vBind.y);
+            shirtC = mix(shirtC, mix(kitShirt * 0.52, kitTrim, 0.12), panel * 0.9);
+          }
           vec3 kc = (shirtC * km.r + kitSleeves * km.g + kitShorts * km.b + kitSocks * km.a) / max(km.r + km.g + km.b + km.a, 1e-3);
+          // Cloth: soft folds and creases (broad shading plus a few thin crease lines), strongest
+          // round the waist, the armpits and the shorts; faded where they would shimmer far away.
+          {
+            vec3 fb = vec3(vBind.x * 11.0, vBind.y * 4.2, vBind.z * 11.0);
+            float broad = kNoise(fb) * 0.6 + kNoise(fb * 2.1) * 0.4;
+            float cn = kNoise(vec3(vBind.x * 26.0, vBind.y * 9.0, vBind.z * 26.0));
+            float crease = (smoothstep(0.42, 0.5, cn) - smoothstep(0.5, 0.58, cn));
+            float zone = 0.55 + 0.45 * (exp(-pow((vBind.y - 0.95) / 0.07, 2.0)) + exp(-pow((vBind.y - 1.3) / 0.08, 2.0)) * smoothstep(0.08, 0.15, abs(vBind.x)) + km.b);
+            float ffade = 1.0 - clamp(fwidth(vBind.y * 9.0) * 0.6, 0.0, 1.0);
+            kc *= mix(1.0, (0.9 + 0.16 * broad) * (1.0 - 0.13 * crease * zone), ffade * (1.0 - km.a));
+          }
           vec3 tex = diffuseColor.rgb;
           float lum = dot(tex, vec3(0.299, 0.587, 0.114));
           ${hasDetail ? `kc = mix(kc, kitTrim, smoothstep(0.3, 0.85, vKit.x) * kw);` : ''}
@@ -862,6 +905,23 @@ float kNoise(vec3 p) {
           skinW = bare * (1.0 - gear) * (1.0 - hairW);
           vec3 b = vBind;
           diffuseColor.rgb *= mix(vec3(1.0), uSkinTint * (1.0 + 0.07 * (kNoise(b * 90.0) - 0.5)), skinW);
+          // Facial hair on the jaw, chin and upper lip (bind pose, from the body's own mouth line),
+          // up the sides of the jaw to the ears; stubble is sparse and grainy, a beard dense.
+          if (uBeard > 0.01) {
+            float mY = uHinge.x - 0.03, nY = mY + 0.042, cY = nY - 0.078;
+            float ax = abs(b.x);
+            float front = smoothstep(-0.03, 0.0, b.z);
+            float jaw = smoothstep(cY - 0.032, cY - 0.012, b.y) * (1.0 - smoothstep(mY - 0.004, mY + 0.004, b.y)) * (1.0 - smoothstep(0.068, 0.078, ax));
+            float side = smoothstep(0.045, 0.06, ax) * (1.0 - smoothstep(0.074, 0.084, ax)) * smoothstep(cY, cY + 0.01, b.y) * (1.0 - smoothstep(nY + 0.02, nY + 0.035, b.y));
+            float tache = smoothstep(mY + 0.004, mY + 0.01, b.y) * (1.0 - smoothstep(nY - 0.016, nY - 0.008, b.y)) * (1.0 - smoothstep(0.03, 0.042, ax));
+            float lips = (1.0 - smoothstep(0.006, 0.012, abs(b.y - mY))) * (1.0 - smoothstep(0.02, 0.028, ax));
+            float zoneB = clamp(max(max(jaw, side), tache) * front - lips, 0.0, 1.0);
+            float grain = kNoise(b * 900.0);
+            float dens = mix(smoothstep(0.35, 0.75, grain) * 0.75, 0.82 + 0.18 * grain, smoothstep(0.5, 0.9, uBeard));
+            float bw = zoneB * dens * skinW * clamp(uBeard * 1.6, 0.0, 1.0);
+            vec3 bc = uHairCol * clamp(lum / uHairLum, 0.35, 1.8) * 0.85;
+            diffuseColor.rgb = mix(diffuseColor.rgb, bc, bw);
+          }
           if (kitCoat > 0.5) {
             // A manager's coat sleeves (not the hands) and trousers down to the shoes.
             float hand = ${hasDetail ? 'clamp(vKit.z * 3.0, 0.0, 1.0)' : '0.0'};
@@ -956,7 +1016,7 @@ roughnessFactor = mix(roughnessFactor, 0.97, max(mudK, snowK));`)
 }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `elevens-kit4-${hasDetail}-${hasFace}`;
+  m.customProgramCacheKey = () => `elevens-kit5-${hasDetail}-${hasFace}`;
   m.roughness = 0.85;
   return { material: m, look };
 }
@@ -1117,7 +1177,7 @@ export class RealPlayerModel {
   private keeperW = 0;
   // Current captured one-shot (null when none), how it maps simulation time to clip time,
   // whether it is mirrored (the keeper leap was captured to the right), and its blend weight.
-  private shot: { name: ShotName; mirror: boolean; stage: 'act' | 'down' } | null = null;
+  private shot: { name: ShotName; mirror: boolean; stage: 'act' | 'down' | 'react'; loop?: boolean; kind?: string } | null = null;
   private lastShot: ShotName | null = null;
   private shotW = 0;
   private celebT = 0;
@@ -1186,7 +1246,7 @@ export class RealPlayerModel {
    */
   skipPose = false;
 
-  constructor(public id: number, assets: PlayerAssets, kit: Kit, keeper: boolean, skin: number, num: number, shadows: boolean, extra: { name?: string; boot?: number; captain?: boolean; hair?: number; coat?: boolean; hairStyle?: HairStyle; detail?: number } = {}) {
+  constructor(public id: number, assets: PlayerAssets, kit: Kit, keeper: boolean, skin: number, num: number, shadows: boolean, extra: { name?: string; boot?: number; captain?: boolean; hair?: number; coat?: boolean; hairStyle?: HairStyle; detail?: number; beard?: number } = {}) {
     const body = assets.bodies[nearestBody(assets, skin)];
     this.model = cloneSkinned(body.scene);
     // Bones are only ever turned by quaternion (the clips and every pose layer), so skip three.js
@@ -1194,7 +1254,7 @@ export class RealPlayerModel {
     this.model.traverse((o) => { if ((o as THREE.Bone).isBone) o.quaternion._onChange(noop); });
     this.root.add(this.body);
     this.body.add(this.model);
-    const km = kitMaterial(body, kit, keeper, extra.boot, { skin, hair: extra.hair, coat: extra.coat });
+    const km = kitMaterial(body, kit, keeper, extra.boot, { skin, hair: extra.hair, coat: extra.coat, beard: extra.beard });
     this.keeper = keeper;
     const mat = km.material;
     this.look = km.look;
@@ -1371,6 +1431,7 @@ export class RealPlayerModel {
       }
       this.prevAction = a;
     }
+    this.reactClip(a, speed, ballHeldByMe);
     if (this.dive) {
       const d = this.dive;
       if (d.stage === 'dive') {
@@ -1590,7 +1651,7 @@ export class RealPlayerModel {
     this.ikOn += (ikWant - this.ikOn) * (1 - Math.exp(-dt * 12));
     this.plantFeet(dt, this.ikOn);
     // Face and kit: open mouth when shouting, celebrating or out of breath; mud and sweat.
-    this.updateFace(p, dt, time, speed, rc && reactW > 0.05 ? rc.kind : null, shotW > 0.3 && !!this.shot && (CHEERS as readonly string[]).includes(this.shot.name));
+    this.updateFace(p, dt, time, speed, rc && (reactW > 0.05 || this.shot?.stage === 'react') ? rc.kind : null, shotW > 0.3 && !!this.shot && (CHEERS as readonly string[]).includes(this.shot.name));
     if (this.hair?.active && this.root.visible) this.hair.update(dt, this.root);
   }
 
@@ -2317,6 +2378,27 @@ export class RealPlayerModel {
     return ownStride * Math.min(1.7, Math.max(0.75, Math.sqrt(v / own)));
   }
 
+  /**
+   * After a goal: a reaction with a captured Kimodo clip (REACT_CLIPS) plays that clip while the
+   * player stands (it has its own legs and jumps); the posed reaction takes over when he moves.
+   */
+  private reactClip(a: string, speed: number, held: boolean) {
+    const rc = this.reaction;
+    const spec = rc ? REACT_CLIPS[rc.kind] : undefined;
+    const want = rc && spec && rc.w > 0.25 && a === 'none' && !held && (speed < 0.8 || spec.moving) ? reactClipFor(rc.kind, this.id) : null;
+    const cur = this.shot?.stage === 'react' ? this.shot : null;
+    if (want && this.actions[want]) {
+      if (!cur || cur.kind !== rc!.kind) {
+        if (this.shot && !cur) return; // a dive, header or cheer is already playing
+        this.shot = { name: want, mirror: false, stage: 'react', loop: spec!.loop, kind: rc!.kind };
+        this.celebT = spec!.from ?? 0;
+        this.lastShot = want;
+      }
+    } else if (cur) {
+      this.shot = null;
+    }
+  }
+
   /** Pick the captured clip (if any) for an action that has just started. */
   private startShot(p: ViewPlayer, a: string, ballPos: THREE.Vector3) {
     const has = (n: ShotName) => !!this.actions[n];
@@ -2357,6 +2439,10 @@ export class RealPlayerModel {
     } else if (sh.name === 'header') {
       // The ball is met near the top of the jump.
       time = seg(0.6, 1.45, t / dur);
+    } else if (sh.stage === 'react') {
+      this.celebT += dt;
+      const d = src.clip.duration;
+      time = sh.loop ? this.celebT % d : Math.min(this.celebT, d - 0.01);
     } else {
       this.celebT += dt;
       time = sh.name === 'cheerb' ? Math.min(this.celebT * 1.1, src.clip.duration - 0.01) : this.celebT % src.clip.duration;

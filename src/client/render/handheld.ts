@@ -46,11 +46,12 @@ export class Handheld {
       // The framing chases the subject a beat late: springs that overshoot a little and settle.
       const spring = (x: THREE.Vector3, v: THREE.Vector3, to: THREE.Vector3, w: number, z: number) => {
         const a = to.clone().sub(x).multiplyScalar(w * w).addScaledVector(v, -2 * z * w);
-        v.addScaledVector(a, Math.min(dt, 0.05));
-        x.addScaledVector(v, Math.min(dt, 0.05));
+        v.addScaledVector(a, h);
+        x.addScaledVector(v, h);
       };
-      spring(this.look, this.lv, target, 7.5, 0.5);
-      spring(this.pos, this.pv, want, 5, 0.75);
+      // Small steps, so a slow frame (an older iPad) doesn't leave the framing lagging behind.
+      const steps = Math.min(12, Math.ceil(dt / 0.03)), h = dt / steps;
+      for (let i = 0; i < steps; i++) { spring(this.look, this.lv, target, 7.5, 0.5); spring(this.pos, this.pv, want, 5, 0.75); }
       // Footsteps while the operator is moving to keep up.
       const moving = Math.min(1, want.distanceTo(this.lastWant) / Math.max(1e-4, dt) / 2);
       this.lastWant.copy(want);

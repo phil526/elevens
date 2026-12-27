@@ -58,3 +58,14 @@ export function readableOn(bg: number, preferred: number): number {
   if (Math.abs(luma(bg) - luma(preferred)) > 0.3) return preferred;
   return luma(bg) > 0.5 ? 0x141414 : 0xf6f6f6;
 }
+
+/** Facial hair for a player (27 Dec): about a third stubble, a quarter a full beard, the rest clean-shaven. */
+export function beardFor(def: Pick<PlayerDef, 'name'>): number {
+  const u = hash01(def.name, 7);
+  return u < 0.33 ? 0.45 : u < 0.58 ? 1 : 0;
+}
+
+/** Hair colour on the pitch: the player's own, but about one in twelve has bleached it blond. */
+export function hairFor(def: Pick<PlayerDef, 'name' | 'hair'>): number {
+  return hash01(def.name, 8) < 0.085 ? 0xd8bd84 : def.hair;
+}
