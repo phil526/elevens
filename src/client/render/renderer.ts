@@ -10,7 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BALL, FULL_PITCH, STREET_PITCH, setPitch } from '../../shared/config';
 import type { Kit, PlayerDef, TeamDef } from '../../shared/teams';
-import { bootColour, captainIndex, playerBuild } from './look';
+import { beardFor, bootColour, captainIndex, hairFor, playerBuild } from './look';
 import { hairStyleFor } from './hair';
 import { groundFor } from '../../shared/grounds';
 import { setKitClub } from './badgetex';
@@ -1254,7 +1254,7 @@ export class GameRenderer {
   /** One player's model, sized to their build, with their boots, name and (for captains) armband. */
   private makeModel(id: number, def: PlayerDef, kit: Kit, gk: boolean, assets: PlayerAssets | null, mats: ReturnType<typeof kitMaterials> | null, shadows: boolean, captain: boolean) {
     const pm = assets
-      ? new RealPlayerModel(id, assets, kit, gk, def.skin, def.number, shadows, { name: def.short, boot: bootColour(def), captain, hair: def.hair, hairStyle: hairStyleFor(def.name), detail: QUALITY[this.gfx.preset] })
+      ? new RealPlayerModel(id, assets, kit, gk, def.skin, def.number, shadows, { name: def.short, boot: bootColour(def), captain, hair: hairFor(def), beard: beardFor(def), hairStyle: hairStyleFor(def.name), detail: QUALITY[this.gfx.preset] })
       : new PlayerModel(id, mats, gk, def.skin, def.hair, def.number, shadows);
     const b = playerBuild(def);
     pm.root.scale.set(b.w, b.h, b.w);

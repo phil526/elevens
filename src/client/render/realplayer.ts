@@ -683,7 +683,7 @@ export interface PlayerLookUniforms {
  * colour on the shared body; warmer, softer skin with a little rim light; hair with strands and
  * sheen; and mud and sweat that build up over the match.
  */
-function kitMaterial(body: Body, kit: Kit, keeper: boolean, boot = 0x15161a, person: { skin?: number; hair?: number; coat?: boolean } = {}): { material: THREE.MeshStandardMaterial; look: PlayerLookUniforms } {
+function kitMaterial(body: Body, kit: Kit, keeper: boolean, boot = 0x15161a, person: { skin?: number; hair?: number; coat?: boolean; beard?: number } = {}): { material: THREE.MeshStandardMaterial; look: PlayerLookUniforms } {
   const m = body.material.clone();
   const top = keeper ? kit.keeper : kit.shirt;
   // Skin tone relative to the body's own scan, kept within a modest range so textures stay natural.
@@ -722,6 +722,8 @@ function kitMaterial(body: Body, kit: Kit, keeper: boolean, boot = 0x15161a, per
     uHairCol: { value: new THREE.Color(person.hair ?? 0x1c1410) },
     uHairLum: { value: Math.max(0.04, body.face.hairLum) },
     uHinge: { value: new THREE.Vector2(body.face.hingeY, body.face.hingeZ) },
+    // Facial hair (27 Dec): 0 clean-shaven, ~0.45 stubble, 1 a full trimmed beard.
+    uBeard: { value: person.coat ? 0 : (person.beard ?? 0) },
     ...look,
   };
   const hasDetail = !!body.mesh.geometry.getAttribute('aKit');
@@ -796,6 +798,8 @@ uniform float kitBadgeOn;
 varying float vMirror;
 ${KIT_PATTERN_GLSL}
 uniform vec3 uSkinTint, uHairCol, uSkinCol;
+uniform vec2 uHinge;
+uniform float uBeard;
 uniform float uHairLum, uMud, uMudFront, uSweat, uMouth, uSoak, uSnow;
 uniform vec2 uGear, uLate;
 uniform vec4 uExpr;
@@ -879,6 +883,23 @@ float kNoise(vec3 p) {
           skinW = bare * (1.0 - gear) * (1.0 - hairW);
           vec3 b = vBind;
           diffuseColor.rgb *= mix(vec3(1.0), uSkinTint * (1.0 + 0.07 * (kNoise(b * 90.0) - 0.5)), skinW);
+          // Facial hair on the jaw, chin and upper lip (bind pose, from the body's own mouth line),
+          // up the sides of the jaw to the ears; stubble is sparse and grainy, a beard dense.
+          if (uBeard > 0.01) {
+            float mY = uHinge.x - 0.03, nY = mY + 0.042, cY = nY - 0.078;
+            float ax = abs(b.x);
+            float front = smoothstep(-0.03, 0.0, b.z);
+            float jaw = smoothstep(cY - 0.032, cY - 0.012, b.y) * (1.0 - smoothstep(mY - 0.004, mY + 0.004, b.y)) * (1.0 - smoothstep(0.068, 0.078, ax));
+            float side = smoothstep(0.045, 0.06, ax) * (1.0 - smoothstep(0.074, 0.084, ax)) * smoothstep(cY, cY + 0.01, b.y) * (1.0 - smoothstep(nY + 0.02, nY + 0.035, b.y));
+            float tache = smoothstep(mY + 0.004, mY + 0.01, b.y) * (1.0 - smoothstep(nY - 0.016, nY - 0.008, b.y)) * (1.0 - smoothstep(0.03, 0.042, ax));
+            float lips = (1.0 - smoothstep(0.006, 0.012, abs(b.y - mY))) * (1.0 - smoothstep(0.02, 0.028, ax));
+            float zoneB = clamp(max(max(jaw, side), tache) * front - lips, 0.0, 1.0);
+            float grain = kNoise(b * 900.0);
+            float dens = mix(smoothstep(0.35, 0.75, grain) * 0.75, 0.82 + 0.18 * grain, smoothstep(0.5, 0.9, uBeard));
+            float bw = zoneB * dens * skinW * clamp(uBeard * 1.6, 0.0, 1.0);
+            vec3 bc = uHairCol * clamp(lum / uHairLum, 0.35, 1.8) * 0.85;
+            diffuseColor.rgb = mix(diffuseColor.rgb, bc, bw);
+          }
           if (kitCoat > 0.5) {
             // A manager's coat sleeves (not the hands) and trousers down to the shoes.
             float hand = ${hasDetail ? 'clamp(vKit.z * 3.0, 0.0, 1.0)' : '0.0'};
@@ -973,7 +994,7 @@ roughnessFactor = mix(roughnessFactor, 0.97, max(mudK, snowK));`)
 }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `elevens-kit4-${hasDetail}-${hasFace}`;
+  m.customProgramCacheKey = () => `elevens-kit5-${hasDetail}-${hasFace}`;
   m.roughness = 0.85;
   return { material: m, look };
 }
@@ -1203,7 +1224,7 @@ export class RealPlayerModel {
    */
   skipPose = false;
 
-  constructor(public id: number, assets: PlayerAssets, kit: Kit, keeper: boolean, skin: number, num: number, shadows: boolean, extra: { name?: string; boot?: number; captain?: boolean; hair?: number; coat?: boolean; hairStyle?: HairStyle; detail?: number } = {}) {
+  constructor(public id: number, assets: PlayerAssets, kit: Kit, keeper: boolean, skin: number, num: number, shadows: boolean, extra: { name?: string; boot?: number; captain?: boolean; hair?: number; coat?: boolean; hairStyle?: HairStyle; detail?: number; beard?: number } = {}) {
     const body = assets.bodies[nearestBody(assets, skin)];
     this.model = cloneSkinned(body.scene);
     // Bones are only ever turned by quaternion (the clips and every pose layer), so skip three.js
@@ -1211,7 +1232,7 @@ export class RealPlayerModel {
     this.model.traverse((o) => { if ((o as THREE.Bone).isBone) o.quaternion._onChange(noop); });
     this.root.add(this.body);
     this.body.add(this.model);
-    const km = kitMaterial(body, kit, keeper, extra.boot, { skin, hair: extra.hair, coat: extra.coat });
+    const km = kitMaterial(body, kit, keeper, extra.boot, { skin, hair: extra.hair, coat: extra.coat, beard: extra.beard });
     this.keeper = keeper;
     const mat = km.material;
     this.look = km.look;
