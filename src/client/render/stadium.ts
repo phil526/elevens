@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PITCH } from '../../shared/config';
 import { canvasTex, grassTexture, netTexture } from './textures';
-import { buildArena } from './arena';
+import { buildArena, SPONSORS } from './arena';
 import { buildCage } from './cage';
 import { grassMaterial, NetPanel } from './vfx';
 import type { GroundStyle } from '../../shared/grounds';
@@ -130,7 +130,7 @@ function goal(side: 1 | -1, quality: number): THREE.Group {
   // Net panels: cloth grids that bulge and ripple when the ball hits them (see NetPanel).
   const tex = netTexture();
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 4);
+  tex.repeat.set(3, 3.4);
   const netMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: quality > 0 ? 0.9 : 0.7 });
   const res = quality > 0 ? 1 : 0.5;
   const n = (m: number) => Math.max(3, Math.round(m * 4 * res));
@@ -150,6 +150,43 @@ function goal(side: 1 | -1, quality: number): THREE.Group {
   nets.push(new NetPanel(V3(x, GH, -GW), along, V3(0, 0, 1), up, roofLen, () => 2 * GW, n(roofLen), n(2 * GW), netMat));
   for (const p of nets) g.add(p.mesh);
   g.userData.nets = nets;
+  return g;
+}
+
+/**
+ * Sponsor mats on the grass beside each goal, behind the goal line (27 Dec): leaning back a
+ * little so they read from the TV cameras, as at a televised match.
+ */
+function goalMats(): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'goalMats';
+  const pickS = [SPONSORS[7], SPONSORS[4], SPONSORS[1], SPONSORS[10]];
+  const len = 6, tall = 1.15, GW = PITCH.goalHalfWidth;
+  let k = 0;
+  for (const side of [-1, 1] as const) {
+    for (const zs of [-1, 1]) {
+      const sp = pickS[k++ % pickS.length];
+      const tex = canvasTex(1024, 196, (c) => {
+        const grd = c.createLinearGradient(0, 0, 1024, 0);
+        grd.addColorStop(0, sp.bg[0]); grd.addColorStop(1, sp.bg[1]);
+        c.fillStyle = grd; c.fillRect(0, 0, 1024, 196);
+        c.strokeStyle = sp.fg; c.globalAlpha = 0.55; c.lineWidth = 8; c.strokeRect(10, 10, 1004, 176); c.globalAlpha = 1;
+        c.fillStyle = sp.fg;
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = `${sp.serif ? 'italic 700' : '900'} 112px ${sp.serif ? 'Georgia, serif' : 'system-ui, Arial, sans-serif'}`;
+        c.fillText(sp.name.toUpperCase(), 512, 104, 940);
+      });
+      tex.anisotropy = 8;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(len, tall), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide }));
+      // Long side along the goal line, between the post and the corner, leaning back 58 degrees.
+      m.rotation.order = 'YXZ';
+      m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      m.rotation.x = -1.0;
+      m.position.set(side * (L + 2.2), Math.sin(1.0) * tall * 0.5 * 0 + 0.31, zs * (GW + 3.2 + len / 2));
+      m.receiveShadow = true;
+      g.add(m);
+    }
+  }
   return g;
 }
 
@@ -188,6 +225,7 @@ export function buildStadium(opts: StadiumOptions): THREE.Group {
   lines.receiveShadow = opts.quality > 0;
   root.add(lines);
   root.add(goal(1, opts.quality), goal(-1, opts.quality));
+  if (!opts.street) root.add(goalMats());
   if (opts.street) {
     // The street cage: boards, fence, floodlight poles and the flats around it. No stadium bowl.
     const cage = buildCage(opts.quality, opts.homeColour, opts.awayColour);

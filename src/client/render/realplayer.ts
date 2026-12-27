@@ -829,7 +829,24 @@ float kNoise(vec3 p) {
             vec2 bu = vec2((vBind.x * vMirror - ${BADGE_SPOT.x.toFixed(3)}) / ${BADGE_SPOT.size.toFixed(3)} + 0.5, (vBind.y - ${BADGE_SPOT.y.toFixed(3)}) / ${BADGE_SPOT.size.toFixed(3)} + 0.5);
             if (bu.x > 0.0 && bu.x < 1.0 && bu.y > 0.0 && bu.y < 1.0) { vec4 bc = texture2D(kitBadge, bu); shirtC = mix(shirtC, bc.rgb, bc.a); }
           }
+          // Modern cut (27 Dec): darker side panels down the flanks, from the armpit to the hem.
+          if (kitCoat < 0.5) {
+            float ax = abs(vBind.x);
+            float panel = smoothstep(0.122, 0.13, ax) * (1.0 - smoothstep(1.38, 1.41, vBind.y)) * smoothstep(0.9, 0.93, vBind.y);
+            shirtC = mix(shirtC, mix(kitShirt * 0.52, kitTrim, 0.12), panel * 0.9);
+          }
           vec3 kc = (shirtC * km.r + kitSleeves * km.g + kitShorts * km.b + kitSocks * km.a) / max(km.r + km.g + km.b + km.a, 1e-3);
+          // Cloth: soft folds and creases (broad shading plus a few thin crease lines), strongest
+          // round the waist, the armpits and the shorts; faded where they would shimmer far away.
+          {
+            vec3 fb = vec3(vBind.x * 11.0, vBind.y * 4.2, vBind.z * 11.0);
+            float broad = kNoise(fb) * 0.6 + kNoise(fb * 2.1) * 0.4;
+            float cn = kNoise(vec3(vBind.x * 26.0, vBind.y * 9.0, vBind.z * 26.0));
+            float crease = (smoothstep(0.42, 0.5, cn) - smoothstep(0.5, 0.58, cn));
+            float zone = 0.55 + 0.45 * (exp(-pow((vBind.y - 0.95) / 0.07, 2.0)) + exp(-pow((vBind.y - 1.3) / 0.08, 2.0)) * smoothstep(0.08, 0.15, abs(vBind.x)) + km.b);
+            float ffade = 1.0 - clamp(fwidth(vBind.y * 9.0) * 0.6, 0.0, 1.0);
+            kc *= mix(1.0, (0.9 + 0.16 * broad) * (1.0 - 0.13 * crease * zone), ffade * (1.0 - km.a));
+          }
           vec3 tex = diffuseColor.rgb;
           float lum = dot(tex, vec3(0.299, 0.587, 0.114));
           ${hasDetail ? `kc = mix(kc, kitTrim, smoothstep(0.3, 0.85, vKit.x) * kw);` : ''}

@@ -148,13 +148,22 @@ export function ballTexture(): THREE.CanvasTexture {
 }
 
 export function netTexture(): THREE.CanvasTexture {
-  return canvasTex(128, 128, (g) => {
-    g.clearRect(0, 0, 128, 128);
-    g.strokeStyle = 'rgba(255,255,255,0.85)';
-    g.lineWidth = 3;
-    for (let i = 0; i <= 128; i += 16) {
-      g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke();
-      g.beginPath(); g.moveTo(0, i); g.lineTo(128, i); g.stroke();
+  // Hexagonal mesh, as modern goal nets are knotted (27 Dec): flat-topped hexagons that tile
+  // seamlessly (the tile is 3 hexes wide by 2 tall: 3r x 2*sqrt(3)*r with r = 32 px).
+  const r = 32, w = 3 * r * 2, h = Math.round(2 * Math.sqrt(3) * r);
+  return canvasTex(w, h, (g) => {
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,0.9)';
+    g.lineWidth = 3.2;
+    g.lineJoin = 'round';
+    const hy = (Math.sqrt(3) / 2) * r;
+    for (let col = -1; col <= 6; col++) {
+      for (let row = -1; row <= 3; row++) {
+        const cx = col * 1.5 * r, cy = row * 2 * hy + (col % 2 ? hy : 0);
+        g.beginPath();
+        for (let k = 0; k <= 6; k++) { const a = (k * Math.PI) / 3; const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (k) g.lineTo(x, y); else g.moveTo(x, y); }
+        g.stroke();
+      }
     }
   });
 }

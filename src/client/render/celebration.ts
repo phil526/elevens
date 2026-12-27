@@ -259,6 +259,10 @@ export function celebrationShot(plan: CelebPlan, t: number, view: ViewState, sta
   const w = smooth((t - plan.runEnd + 0.3) / 1.1);
   const h = huddle ? 2.5 : kneel ? 1.05 : 1.5;
   const want = new THREE.Vector3(ax + (bx - ax) * w, 1.5 + (h - 1.5) * w, az + (bz - az) * w);
+  // Never right on top of the scorer (a captured cheer can carry him towards the lens).
+  const minD = kneel ? 2.9 : 3.3;
+  const ox = want.x - sp.x, oz = want.z - sp.z, od = Math.hypot(ox, oz);
+  if (od < minD && od > 1e-3) { want.x = sp.x + (ox / od) * minD; want.z = sp.z + (oz / od) * minD; }
   // Never into the advertising boards or the stand.
   want.x = Math.max(-PITCH.halfLength - 3, Math.min(PITCH.halfLength + 3, want.x));
   want.z = Math.max(-PITCH.halfWidth - 3, Math.min(PITCH.halfWidth + 3, want.z));

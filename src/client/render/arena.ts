@@ -512,20 +512,69 @@ function windowsTexture(): THREE.CanvasTexture {
 // ---------- pitchside people (one merged, vertex-coloured mesh) ----------
 
 export interface FigureOpts { top: number; bottom?: number; skin?: number; hair?: number; pose?: 'stand' | 'sit' | 'kneel'; vest?: number; scale?: number; extra?: ((hip: number) => THREE.BufferGeometry)[] }
+/** A rounded limb (capsule) from a to b, vertex-coloured. */
+function limb(a: THREE.Vector3, b: THREE.Vector3, r: number, col: THREE.ColorRepresentation, seg = 6) {
+  const len = Math.max(0.001, a.distanceTo(b));
+  const g = new THREE.CapsuleGeometry(r, len, 2, seg);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+  g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+  g.deleteAttribute('uv');
+  return tint(g.toNonIndexed(), col);
+}
+function blob(r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, col: THREE.ColorRepresentation, seg = 10) {
+  const g = new THREE.SphereGeometry(r, seg, Math.max(6, Math.round(seg * 0.7))).scale(sx, sy, sz).translate(x, y, z);
+  g.deleteAttribute('uv');
+  return tint(g.toNonIndexed(), col);
+}
+/**
+ * Pitchside people (27 Dec: rounded, human proportions instead of boxes): shaped torso and
+ * shoulders, capsule limbs with hands and shoes, a neck, a head with a hair cap. Photographers
+ * kneel with the camera to the eye; medics kneel too; everyone else stands or sits.
+ */
 export function figure(o: FigureOpts): THREE.BufferGeometry {
   const bottom = o.bottom ?? 0x1a1d24, skin = o.skin ?? pick(SKIN), hair = o.hair ?? 0x1b1410;
+  const shoe = 0x121316;
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const parts: THREE.BufferGeometry[] = [];
   const sit = o.pose === 'sit', kneel = o.pose === 'kneel';
   const hip = sit ? 0.5 : kneel ? 0.55 : 0.92;
-  if (sit) parts.push(box(0.36, 0.16, 0.5, 0, hip - 0.05, 0.22, bottom), box(0.34, 0.5, 0.14, 0, 0.25, 0.45, bottom));
-  else if (kneel) parts.push(box(0.15, 0.5, 0.18, -0.1, 0.25, -0.15, bottom), box(0.15, 0.18, 0.55, -0.1, 0.09, 0, bottom), box(0.15, 0.55, 0.16, 0.1, 0.28, 0.22, bottom), box(0.15, 0.2, 0.45, 0.1, 0.5, 0.05, bottom));
-  else parts.push(box(0.15, hip, 0.17, -0.1, hip / 2, 0, bottom), box(0.15, hip, 0.17, 0.1, hip / 2, 0, bottom));
-  parts.push(box(0.44, 0.62, 0.25, 0, hip + 0.31, 0, o.top));
-  if (o.vest) parts.push(box(0.46, 0.5, 0.27, 0, hip + 0.33, 0, o.vest));
-  parts.push(box(0.12, 0.58, 0.13, -0.29, hip + 0.32, 0, o.top), box(0.12, 0.58, 0.13, 0.29, hip + 0.32, 0, o.top));
-  parts.push(ball(0.115, 0, hip + 0.78, 0, skin), box(0.24, 0.07, 0.24, 0, hip + 0.87, -0.01, hair));
-  for (const f of o.extra ?? []) parts.push(f(hip));
-  const g = mergeGeometries(parts);
+  const legR = 0.07;
+  if (sit) {
+    for (const x of [-0.1, 0.1]) parts.push(limb(V(x, hip, 0), V(x, hip, 0.42), legR, bottom), limb(V(x, hip, 0.44), V(x, 0.09, 0.47), legR * 0.85, bottom), blob(0.06, 1, 0.6, 1.9, x, 0.05, 0.53, shoe, 8));
+  } else if (kneel) {
+    // Back knee on the grass, front foot planted.
+    parts.push(limb(V(-0.1, hip, -0.02), V(-0.1, 0.08, -0.1), legR, bottom), limb(V(-0.1, 0.07, -0.12), V(-0.1, 0.07, -0.5), legR * 0.85, bottom), blob(0.055, 1, 0.6, 1.7, -0.1, 0.06, -0.58, shoe, 8));
+    parts.push(limb(V(0.1, hip, 0), V(0.1, 0.5, 0.38), legR, bottom), limb(V(0.1, 0.5, 0.4), V(0.1, 0.09, 0.4), legR * 0.85, bottom), blob(0.06, 1, 0.6, 1.9, 0.1, 0.05, 0.46, shoe, 8));
+  } else {
+    for (const x of [-0.1, 0.1]) parts.push(limb(V(x, hip, 0), V(x * 1.05, 0.48, 0.01), legR, bottom), limb(V(x * 1.05, 0.48, 0.01), V(x * 1.08, 0.09, -0.01), legR * 0.82, bottom), blob(0.06, 1, 0.6, 1.9, x * 1.08, 0.05, 0.05, shoe, 8));
+  }
+  // Hips and torso: a tapered body, wider at the shoulders.
+  parts.push(blob(0.17, 1.15, 0.6, 0.75, 0, hip + 0.02, 0, bottom));
+  const torso = new THREE.CylinderGeometry(0.2, 0.165, 0.5, 12, 1).scale(1, 1, 0.62).translate(0, hip + 0.3, 0);
+  torso.deleteAttribute('uv');
+  parts.push(tint(torso.toNonIndexed(), o.top), blob(0.2, 1.12, 0.42, 0.66, 0, hip + 0.55, 0, o.top));
+  if (o.vest) {
+    const v = new THREE.CylinderGeometry(0.212, 0.178, 0.44, 12, 1, true).scale(1, 1, 0.66).translate(0, hip + 0.33, 0);
+    v.deleteAttribute('uv');
+    parts.push(tint(v.toNonIndexed(), o.vest));
+  }
+  // Arms: down by the sides, or (kneeling photographer) raised to hold a camera at the eye.
+  const sh = hip + 0.55;
+  const camera = kneel && (o.extra?.length ?? 0) > 0;
+  for (const sx of [-1, 1]) {
+    const s0 = V(sx * 0.23, sh, 0);
+    const elbow = camera ? V(sx * 0.2, hip + 0.42, 0.18) : V(sx * 0.26, hip + 0.28, 0.0);
+    const hand = camera ? V(sx * 0.08, hip + 0.62, 0.3) : V(sx * 0.27, hip + 0.03, 0.04);
+    parts.push(limb(s0, elbow, 0.055, o.top), limb(elbow, hand, 0.047, o.top), blob(0.045, 1, 1.2, 0.9, hand.x, hand.y - (camera ? 0 : 0.04), hand.z, skin, 8));
+  }
+  // Neck, head (a little taller than wide), hair cap and ears.
+  parts.push(limb(V(0, sh - 0.02, 0), V(0, hip + 0.68, 0.01), 0.05, skin));
+  parts.push(blob(0.108, 0.88, 1.08, 0.98, 0, hip + 0.79, 0.01, skin, 12));
+  const cap = new THREE.SphereGeometry(0.114, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.9, 1.02, 1).rotateX(-0.25).translate(0, hip + 0.805, -0.012);
+  cap.deleteAttribute('uv');
+  parts.push(tint(cap.toNonIndexed(), hair));
+  for (const f of o.extra ?? []) { const e = f(hip); parts.push(e.index ? e.toNonIndexed() : e); }
+  const g = mergeGeometries(parts.map((q) => { if (!q.attributes.normal) q.computeVertexNormals(); return q; }));
   const s = o.scale ?? 1;
   g.scale(s, s, s);
   return g;
@@ -849,7 +898,7 @@ export function buildArena(o: ArenaOptions): Arena {
             const roll = rnd();
             // Ends: mostly one club. Sides: mostly home, some away, many neutrals.
             const team = endHome ? (roll < 0.7 ? 0 : 2) : endAway ? (roll < 0.65 ? 1 : 2) : roll < 0.45 ? 0 : roll < 0.55 ? 1 : 2;
-            c.setHex(team === 0 ? pick(homeC) : team === 1 ? pick(awayC) : pick(DARKS)).multiplyScalar(0.8 + rnd() * 0.25);
+            c.setHex(team === 0 ? pick(homeC) : team === 1 ? pick(awayC) : pick(DARKS)).multiplyScalar(0.64 + rnd() * 0.32); // (27 Dec: dimmer, as a crowd under the stand roof reads on TV)
             const flare = T === LOW && r > 2 && r < 20 && flares.length < maxFlares && rnd() < (endHome ? 0.009 : endAway ? 0.004 : 0.0005);
             qt.setFromAxisAngle(yAxis, Math.atan2(p.x, p.z) + (rnd() - 0.5) * 0.5);
             const s = 0.88 + rnd() * 0.2;
