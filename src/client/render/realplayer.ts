@@ -48,9 +48,31 @@ const WALK_POSTURE = { pelvis: 0, chest: 0.04, neck: 0.04, face: 0 } as const;
 // Game speeds (m/s) each locomotion clip represents: walk, jogging pace, sprinting.
 const LOCO_SPEED = { walk: 1.7, jog: 5.0, sprint: 7.9 } as const;
 // Captured one-shot actions: keeper side leap and jumping catch, jumping header, goal celebrations.
-const SHOTS = ['dive', 'catch', 'header', 'cheera', 'cheerb', 'cheerc'] as const;
+// 27 Dec 2026: eight celebration moves made with NVIDIA Kimodo (text-to-motion) play in place of the
+// posed goal reactions: a leaping punch, a knee slide, sky point and badge kiss, a dance, a cupped ear,
+// a jump with both fists up, the aeroplane and clapping above the head.
+const KCELEBS = ['kjump', 'kslide', 'kpoint', 'kdance', 'kear', 'kleap', 'kplane', 'kclap'] as const;
+const SHOTS = ['dive', 'catch', 'header', 'cheera', 'cheerb', 'cheerc', ...KCELEBS] as const;
 const CHEERS = ['cheera', 'cheerb', 'cheerc'] as const;
 type ShotName = (typeof SHOTS)[number];
+type KCeleb = (typeof KCELEBS)[number];
+/** Goal reactions played by a captured Kimodo clip when it is loaded: the clip(s) and whether it loops. */
+const REACT_CLIPS: Partial<Record<string, { clips: readonly KCeleb[]; loop: boolean; from?: number; moving?: boolean }>> = {
+  // The slide plays while he travels on his knees, from the moment he drops.
+  kneeSlide: { clips: ['kslide'], loop: false, from: 0.35, moving: true },
+  badgeKiss: { clips: ['kpoint'], loop: false },
+  cupEar: { clips: ['kear'], loop: false },
+  aeroplane: { clips: ['kplane'], loop: false },
+  dance: { clips: ['kdance'], loop: true },
+  armsUp: { clips: ['kleap', 'kjump'], loop: true },
+  fistPump: { clips: ['kjump'], loop: true },
+  clap: { clips: ['kclap'], loop: true },
+};
+/** The Kimodo clip (if any) a goal reaction plays (tests). */
+export function reactClipFor(kind: string, id: number): KCeleb | null {
+  const r = REACT_CLIPS[kind];
+  return r ? r.clips[id % r.clips.length] : null;
+}
 // Motion-captured gaits used in place of the walk (20 Nov 2026): limping after a knock, walking backwards.
 // 2 Dec 2026: two more made with NVIDIA Kimodo (text-to-motion), retargeted onto body A: a second
 // limp (half the players use it, so a knock doesn't look the same on everyone) and a backwards jog
@@ -1155,7 +1177,7 @@ export class RealPlayerModel {
   private keeperW = 0;
   // Current captured one-shot (null when none), how it maps simulation time to clip time,
   // whether it is mirrored (the keeper leap was captured to the right), and its blend weight.
-  private shot: { name: ShotName; mirror: boolean; stage: 'act' | 'down' } | null = null;
+  private shot: { name: ShotName; mirror: boolean; stage: 'act' | 'down' | 'react'; loop?: boolean; kind?: string } | null = null;
   private lastShot: ShotName | null = null;
   private shotW = 0;
   private celebT = 0;
@@ -1409,6 +1431,7 @@ export class RealPlayerModel {
       }
       this.prevAction = a;
     }
+    this.reactClip(a, speed, ballHeldByMe);
     if (this.dive) {
       const d = this.dive;
       if (d.stage === 'dive') {
@@ -1628,7 +1651,7 @@ export class RealPlayerModel {
     this.ikOn += (ikWant - this.ikOn) * (1 - Math.exp(-dt * 12));
     this.plantFeet(dt, this.ikOn);
     // Face and kit: open mouth when shouting, celebrating or out of breath; mud and sweat.
-    this.updateFace(p, dt, time, speed, rc && reactW > 0.05 ? rc.kind : null, shotW > 0.3 && !!this.shot && (CHEERS as readonly string[]).includes(this.shot.name));
+    this.updateFace(p, dt, time, speed, rc && (reactW > 0.05 || this.shot?.stage === 'react') ? rc.kind : null, shotW > 0.3 && !!this.shot && (CHEERS as readonly string[]).includes(this.shot.name));
     if (this.hair?.active && this.root.visible) this.hair.update(dt, this.root);
   }
 
@@ -2355,6 +2378,27 @@ export class RealPlayerModel {
     return ownStride * Math.min(1.7, Math.max(0.75, Math.sqrt(v / own)));
   }
 
+  /**
+   * After a goal: a reaction with a captured Kimodo clip (REACT_CLIPS) plays that clip while the
+   * player stands (it has its own legs and jumps); the posed reaction takes over when he moves.
+   */
+  private reactClip(a: string, speed: number, held: boolean) {
+    const rc = this.reaction;
+    const spec = rc ? REACT_CLIPS[rc.kind] : undefined;
+    const want = rc && spec && rc.w > 0.25 && a === 'none' && !held && (speed < 0.8 || spec.moving) ? reactClipFor(rc.kind, this.id) : null;
+    const cur = this.shot?.stage === 'react' ? this.shot : null;
+    if (want && this.actions[want]) {
+      if (!cur || cur.kind !== rc!.kind) {
+        if (this.shot && !cur) return; // a dive, header or cheer is already playing
+        this.shot = { name: want, mirror: false, stage: 'react', loop: spec!.loop, kind: rc!.kind };
+        this.celebT = spec!.from ?? 0;
+        this.lastShot = want;
+      }
+    } else if (cur) {
+      this.shot = null;
+    }
+  }
+
   /** Pick the captured clip (if any) for an action that has just started. */
   private startShot(p: ViewPlayer, a: string, ballPos: THREE.Vector3) {
     const has = (n: ShotName) => !!this.actions[n];
@@ -2395,6 +2439,10 @@ export class RealPlayerModel {
     } else if (sh.name === 'header') {
       // The ball is met near the top of the jump.
       time = seg(0.6, 1.45, t / dur);
+    } else if (sh.stage === 'react') {
+      this.celebT += dt;
+      const d = src.clip.duration;
+      time = sh.loop ? this.celebT % d : Math.min(this.celebT, d - 0.01);
     } else {
       this.celebT += dt;
       time = sh.name === 'cheerb' ? Math.min(this.celebT * 1.1, src.clip.duration - 0.01) : this.celebT % src.clip.duration;
