@@ -285,3 +285,18 @@ Philip: "This player's back still looks disfigured". The scans' weights were cop
 - Smoke: flare smoke is half as dense by day (`smoke.setLight(c, density)`); sunlit, it washed
   celebrations out white. Dusk and night unchanged.
 - Not changed: club shorts colours (team identity) and the scanned shirts' loose cut.
+
+## 28 Dec 13:30: natural mouth, athletic shirts, less blocky crowd
+
+- Mouth (Philip 13:29 "Mouth looks a bit disfigured", marked up the wide gape): the jaw opens less
+  (0.13 rad at full, celebrations 0.42-0.6), the hinge between the lips is a sharp 4 mm line instead
+  of a 1 cm band (the soft band stretched the lower lip into a tongue-like blob), the dark lip band
+  is narrower (about 4.8 cm wide), and the teeth show only just under the top lip.
+- Shirts: tools/players/fit_shirts.py (after fix_shoulders.py, before finish_bodies.mjs) pulls the
+  shirt in towards the middle of the body: full taper from 1.14 m down to the waist, nothing above
+  1.30 m, a third of it at the hem; flanks 12%, belly front 17%, back 11%. The waistband of the
+  shorts under the hem comes in with it. Waist went from about 33 cm to 29 cm wide. Run once per
+  blend (not idempotent): working blends in /tmp/fit, copied from /tmp/fixs.
+- Crowd: fans have two tapered legs under a rounded seat instead of one 0.9 m box, slimmer arms,
+  and scarves that are narrower and sag between the hands. About 146 triangles a fan (178 with a
+  scarf), from 130/154.
