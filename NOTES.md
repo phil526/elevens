@@ -270,3 +270,18 @@ Philip: "This player's back still looks disfigured". The scans' weights were cop
 - Gap 3: turf multiplier 0.95/0.52/0.70 (screen green was about a third stronger than the clip's).
 - Gap 2: fans 0.52 m apart, fill 0.9/0.95 on High/Ultra, a third of supporters in dark jackets, darker overall.
 - Gap 4: day look has a warmer, lower sun, less sky fill, warm haze from 150 m, warmer grade.
+
+## 28 Dec afternoon: faces, kits, blur and smoke (gaps 6, 7, 2 and 4 second pass)
+
+- Faces: `faceDetail` now finds each scanned head's real mouth line (the deepest dip of the centre
+  profile 2.5-6 cm under the nose tip) instead of assuming 4.2 cm. The jaw opens wider for a shout
+  (0.21 rad at full), grins pull the mouth corners further, and an open mouth shows the top teeth
+  (off-white upper part of the opening, dark below). Checked in front close-ups during `cheerc`.
+- Kits: the scanned players use their own sponsor box (x ±0.155, y 1.2-1.335, across the chest)
+  and a bigger crest (0.086 m at y 1.382). Sponsor letters get a heavy same-colour outline because
+  'Arial Black' falls back to a thin face on many systems. Classic figures keep `SPONSOR_BOX`.
+- Blur: celebration depth of field is wider (bokeh aperture 0.005/focus, max blur 0.013; medium
+  LiteDof 5.5/focus, 1.7%), so the crowd is a soft wash behind the scorer, as in the clip.
+- Smoke: flare smoke is half as dense by day (`smoke.setLight(c, density)`); sunlit, it washed
+  celebrations out white. Dusk and night unchanged.
+- Not changed: club shorts colours (team identity) and the scanned shirts' loose cut.

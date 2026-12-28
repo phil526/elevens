@@ -64,6 +64,10 @@ export function sponsorTexture(name: string): THREE.CanvasTexture {
   const serif = /[a-z]/.test(name) && !/^[a-z]+$/.test(name);
   g.font = `${serif ? 'italic 800 76px Georgia, "Times New Roman", serif' : '900 84px "Arial Black", Arial, Helvetica, sans-serif'}`;
   g.fillText(name, 256, 68, 492);
+  // A heavy outline in the same colour thickens the letters (28 Dec: the clip's chest sponsors are
+  // big and bold; 'Arial Black' is missing on many systems and the fallback reads thin).
+  g.strokeStyle = '#ffffff'; g.lineWidth = serif ? 4 : 6; g.lineJoin = 'round';
+  g.strokeText(name, 256, 68, 492);
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 4;
   sponsorCache.set(name, t);

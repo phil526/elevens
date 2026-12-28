@@ -17,8 +17,12 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { PLAYER } from '../../shared/config';
 import { handWindup } from '../../shared/kick';
 import { footProfile, type Kit } from '../../shared/teams';
-import { KIT_PATTERN_GLSL, noSponsor, patternIndex, SPONSOR_BOX, sponsorColour, sponsorTexture } from './kitstyle';
-import { BADGE_SPOT, badgeTexture, kitClub } from './badgetex';
+import { KIT_PATTERN_GLSL, noSponsor, patternIndex, sponsorColour, sponsorTexture } from './kitstyle';
+import { BADGE_SPOT as BADGE_CLASSIC, badgeTexture, kitClub } from './badgetex';
+// The scanned players' chests sit higher than the classic figures': the sponsor goes across the
+// chest, bigger, with a bigger crest above it on the left (28 Dec, gap 7 against the clip).
+const SPONSOR_SCAN = { x: 0.155, y0: 1.2, y1: 1.335 } as const;
+const BADGE_SPOT = { ...BADGE_CLASSIC, x: 0.086, y: 1.382, size: 0.086 } as const;
 import type { ViewPlayer } from '../view';
 import { BRX, BRZ, BY, ELX, ERX, HLX, HLZ, HRX, HRZ, KLX, KRX, LEGS, NKX, PlayerModel, SLX, SLZ, SPX, SRX, SRZ, UPPER } from './player';
 import type { ReactionFrame } from './reactions';
@@ -233,7 +237,28 @@ export function faceDetail(mesh: THREE.SkinnedMesh, albedo: CanvasImageSource & 
     const y = pos.getY(i), z = pos.getZ(i);
     if (Math.abs(pos.getX(i)) < 0.012 && y > 1.58 && y < 1.72 && z > noseZ) { noseZ = z; noseY = y; }
   }
-  const mouthY = noseY - 0.042, chinY = noseY - 0.078;
+  // The mouth: the crease between the lips is the deepest point of the centre line 2.5-6 cm below
+  // the nose tip (28 Dec: the scanned heads' mouths are not all 4.2 cm down, and a lip band in the
+  // wrong place showed as a dark patch on the chin when the mouth opened).
+  let mouthY = noseY - 0.042;
+  {
+    const col: { y: number; z: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      const y = pos.getY(i);
+      if (Math.abs(pos.getX(i)) < 0.006 && y > noseY - 0.06 && y < noseY - 0.025) col.push({ y, z: pos.getZ(i) });
+    }
+    col.sort((p, q) => p.y - q.y);
+    // Front-most point per 2.5 mm slice, then the slice that dips in furthest between two fuller ones (the lips).
+    const slices = new Map<number, number>();
+    for (const c of col) { const k = Math.round(c.y / 0.0025); slices.set(k, Math.max(slices.get(k) ?? -1, c.z)); }
+    const ks = [...slices.keys()].sort((p, q) => p - q);
+    let best = 0;
+    for (let i = 1; i < ks.length - 1; i++) {
+      const dip = Math.min(slices.get(ks[i - 1])!, slices.get(ks[i + 1])!) - slices.get(ks[i])!;
+      if (dip > best) { best = dip; mouthY = ks[i] * 0.0025; }
+    }
+  }
+  const chinY = noseY - 0.078;
   const face = { hingeY: mouthY + 0.03, hingeZ: -0.04, hairLum: 0.12 };
   const a = new Float32Array(n * 3);
   // Jaw: the front of the head below the mouth line, fading out towards the ears and down the neck.
@@ -249,7 +274,7 @@ export function faceDetail(mesh: THREE.SkinnedMesh, albedo: CanvasImageSource & 
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     if (z < 0.03 || Math.abs(x) > 0.032) continue;
-    a[i * 3 + 2] = (1 - sm01(Math.abs(y - (mouthY - 0.001)) / 0.006)) * (1 - sm01((Math.abs(x) - 0.018) / 0.014));
+    a[i * 3 + 2] = (1 - sm01(Math.abs(y - mouthY) / 0.0045)) * (1 - sm01((Math.abs(x) - 0.02) / 0.012));
   }
   if (albedo && albedo.width > 0) {
     const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(albedo.width, albedo.height) : Object.assign(document.createElement('canvas'), { width: albedo.width, height: albedo.height });
@@ -860,7 +885,7 @@ vMirror = determinant(mat3(modelMatrix)) < 0.0 ? -1.0 : 1.0;
 ${hasFace ? `vFace = aFace;
 // An open mouth: the chin and lower lip swing down about the jaw hinge (before skinning).
 if (aFace.y > 0.001 && uMouth > 0.001) {
-  float ang = uMouth * 0.16 * aFace.y;
+  float ang = uMouth * 0.21 * aFace.y; // (28 Dec: a wider shout, as in the clip's celebrations)
   vec2 r = transformed.yz - uHinge;
   float c = cos(ang), s = sin(ang);
   transformed.yz = uHinge + vec2(r.x * c - r.y * s, r.x * s + r.y * c);
@@ -874,8 +899,8 @@ if (dot(abs(uExpr), vec4(1.0)) > 0.01) {
   transformed.x -= aFace2.x * knit * 0.006 * sign(transformed.x) * (1.0 - smoothstep(0.015, 0.045, abs(transformed.x)));
   transformed.z += aFace2.x * knit * 0.002;
   float cy = abs(aFace2.y);
-  transformed.y += cy * uExpr.y * 0.009;
-  transformed.x += aFace2.y * (max(0.0, uExpr.y) * 0.006 + uExpr.w * 0.006);
+  transformed.y += cy * uExpr.y * 0.012;
+  transformed.x += aFace2.y * (max(0.0, uExpr.y) * 0.008 + uExpr.w * 0.007);
   transformed.z -= cy * max(0.0, uExpr.y) * 0.0015;
   transformed.y += aFace2.z * (uExpr.z * 0.005 + max(0.0, uExpr.y) * 0.004);
   transformed.z += aFace2.z * (uExpr.z + max(0.0, uExpr.y)) * 0.0012;
@@ -917,7 +942,7 @@ float kNoise(vec3 p) {
           // The shirt's design, then the sponsor across the chest.
           vec3 shirtC = mix(kitShirt, kitSecond, kitPatternW(vBind, kitPat, vMirror));
           if (kitSponsorOn > 0.5 && vBind.z > 0.02) {
-            vec2 su = vec2(vBind.x * vMirror / ${(2 * SPONSOR_BOX.x).toFixed(3)} + 0.5, (vBind.y - ${SPONSOR_BOX.y0.toFixed(3)}) / ${(SPONSOR_BOX.y1 - SPONSOR_BOX.y0).toFixed(3)});
+            vec2 su = vec2(vBind.x * vMirror / ${(2 * SPONSOR_SCAN.x).toFixed(3)} + 0.5, (vBind.y - ${SPONSOR_SCAN.y0.toFixed(3)}) / ${(SPONSOR_SCAN.y1 - SPONSOR_SCAN.y0).toFixed(3)});
             if (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) shirtC = mix(shirtC, kitSponsorCol, texture2D(kitSponsor, su).a);
           }
           if (kitBadgeOn > 0.5 && vBind.z > 0.02) {
@@ -1032,6 +1057,14 @@ float kNoise(vec3 p) {
           diffuseColor.rgb *= 1.0 - 0.36 * uSoak * kitW;
           // Open mouth: the stretched lips show the dark inside of the mouth.
           diffuseColor.rgb *= 1.0 - clamp(uMouth * vFace.z * 1.6, 0.0, 0.88);
+          // A grin or a shout bares the top teeth: the upper part of the opening is off-white, the
+          // lower part stays the dark of the mouth (28 Dec, gap 6: the clip's scorers grin and roar).
+          if (uMouth > 0.05) {
+            float mY = uHinge.x - 0.03;
+            float top = smoothstep(mY - 0.0025, mY - 0.0002, b.y) * (1.0 - smoothstep(mY + 0.0015, mY + 0.003, b.y));
+            float teeth = smoothstep(0.6, 0.92, vFace.z) * top * smoothstep(0.1, 0.4, uMouth) * (0.6 + 0.35 * max(0.0, uExpr.y)) * (1.0 - smoothstep(0.012, 0.02, abs(b.x)));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.58, 0.5) * (0.7 + 0.3 * (1.0 - smoothstep(0.004, 0.018, abs(b.x)))), teeth);
+          }
           // A frown or a knitted brow creases the skin; a grin or a squint deepens the lines by the eyes.
           diffuseColor.rgb *= 1.0 - (max(0.0, -uExpr.x) * vExpr.x * 0.16 + abs(vExpr.y) * max(0.0, -uExpr.y) * 0.1 + vExpr.z * uExpr.z * 0.08) * skinW;
           // Sweat darkens the shirt down the chest, under the arms, at the collar and down the back.
