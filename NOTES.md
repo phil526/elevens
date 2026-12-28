@@ -227,3 +227,22 @@ Thread "Close visual gaps in Elevens". Philip: "Do all 10." No credits spent.
 - Same bone names and the same A-pose as the clips' rigs (arm directions copied from the old bind pose), plus 30 finger bones (`LeftHandIndex1..3` etc.). Kit modelled into the surface (shirt hem 0.955 m, shorts hem 0.615, sock top 0.50, boots below 0.13, sleeves to 52% of the upper arm), hems decided per texel so edges are clean. Painted albedo (skin, hair cap, brows, lips, eyes) with baked AO; kit mask as before. ~15.7k triangles each (hands and face kept denser when decimating).
 - render/hands.ts: the clips carry no finger motion, so each hand eases towards a shape every frame: relaxed cascade standing/walking, loose fist when running, fists in fist pumps and leaping celebrations, open hands for claps, the aeroplane, keepers and throw-ins, index finger for sky points, cupped hand at the ear. Bodies without finger bones skip it.
 - Faces are plainer than the old scans (no photo texture). Not tested: real Xbox pad, iPad, a real GPU.
+
+## 28 Dec 2026 (night): players from ChatGPT reference sheets
+
+Philip asked for the players to start as ChatGPT reference sheets (front, back, both sides) rendered as 3D, with the kit
+on top so it doesn't look painted on, plus more hair texture, face definition and sock/shorts detail.
+
+- Sheets made in his ChatGPT (plain white kit, A-pose): winger (dark skin, body-b), midfielder (light, body-a),
+  striker (olive, body-c). Views pulled out at full size with the Chrome zoom capture (lossless PNG, no download),
+  cleaned by removing the neighbouring figures. Copies and the raw scans: project files elevens/player-refs-dec28/.
+- Higgsfield `generate_3d` multiview (Hunyuan 3D v3.1, 17 credits each, ~12 min): 500k triangles, 4K texture.
+- `tools/players/rig_scans.py`: welds the glTF seam splits (otherwise decimation cracks the texture), drops floating
+  crumbs, decimates to 22k (head and hands kept denser), bakes colour + tangent normals from the full scan (Cycles,
+  keeps the scan's own UVs), fits the MakeHuman donor body onto the scan (nearest points, smoothed) to move the joints
+  and copy the weights, re-aims the arms to the Elevens A-pose, and draws the kit mask per face from the white cloth.
+  Fingers: the donor's finger weights sheared the scan's relaxed fingers, so they are folded into the hand for now
+  (natural hands, but procedural fists no longer close). Next: proper finger skinning for Handcraft clips.
+- `node tools/players/finish_bodies.mjs /tmp/scans abc` installs them as before.
+- Armband radius now uses the median of the arm's own surface (the decimated torso side inflated it).
+
