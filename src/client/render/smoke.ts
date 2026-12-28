@@ -114,9 +114,12 @@ export class FlareSmoke {
   }
 
   /** Floodlit colour of the smoke (the scene's light), set when the lighting look changes. */
-  setLight(c: THREE.Color) {
+  setLight(c: THREE.Color, density = 1) {
     this.mat.uniforms.uLight.value.copy(c);
+    this.density = density;
   }
+  /** Thinner by day: sunlit smoke read as a white fog over celebrations (28 Dec, against the clip). */
+  private density = 1;
 
   private emit(fromTeam: 0 | 1 | -1) {
     if (!this.flares.length || this.puffs.length >= this.cap) return;
@@ -176,7 +179,7 @@ export class FlareSmoke {
     for (const p of this.puffs) {
       const u = p.age / p.life;
       const size = p.s0 + (p.s1 - p.s0) * (1 - Math.pow(1 - Math.min(1, u * 1.6), 2));
-      const alpha = 0.28 * Math.min(1, p.age / 1.5) * Math.pow(1 - u, 1.5);
+      const alpha = 0.28 * this.density * Math.min(1, p.age / 1.5) * Math.pow(1 - u, 1.5);
       P[n * 4] = p.x; P[n * 4 + 1] = p.y; P[n * 4 + 2] = p.z; P[n * 4 + 3] = size;
       L[n * 4] = alpha; L[n * 4 + 1] = p.heat; L[n * 4 + 2] = p.seed; L[n * 4 + 3] = 0;
       n++;

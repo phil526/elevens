@@ -539,7 +539,7 @@ export class GameRenderer {
     this.litNow = -1;
     // Flare smoke takes the scene's light: bright grey by day, floodlit grey at dusk and night.
     const sl = t === 'day' ? 0.86 : t === 'dusk' ? 0.62 : 0.5;
-    this.smoke.setLight(new THREE.Color(sl, sl * 0.98, sl * 1.02).multiplyScalar(this.weather === 'rain' ? 0.85 : 1));
+    this.smoke.setLight(new THREE.Color(sl, sl * 0.98, sl * 1.02).multiplyScalar(this.weather === 'rain' ? 0.85 : 1), t === 'day' ? 0.5 : 1);
     if (this.grade) {
       const u = this.grade.uniforms;
       u.uLift.value.set(...L.grade.lift); u.uGain.value.set(...L.grade.gain);
@@ -1600,7 +1600,7 @@ export class GameRenderer {
       this.composer.render();
     } else if (this.dofW > 0.02 && this.glCheck.level < 2) {
       // Medium: blur round the focus, more for close shots (as a real lens), up to 1.4% of the screen.
-      this.liteDof.render(this.renderer, this.scene, this.camera.cam, this.dofFocus, (4 / Math.max(4, this.dofFocus)) * this.dofW, 0.014 * this.dofW);
+      this.liteDof.render(this.renderer, this.scene, this.camera.cam, this.dofFocus, (5.5 / Math.max(4, this.dofFocus)) * this.dofW, 0.017 * this.dofW);
     } else if (sharpen) this.sharp.render(this.renderer, this.scene, this.camera.cam, sharpenFor(this.gfx.preset, this.dyn.scale));
     else this.renderer.render(this.scene, this.camera.cam);
     if (this.glCheck.afterFrame()) this.stepDownGraphics();
@@ -1810,10 +1810,11 @@ export class GameRenderer {
     const u = (this.bokeh as unknown as { uniforms: Record<string, { value: number }> }).uniforms;
     u.focus.value = focus;
     // Wider apertures for close shots, as a real lens: keep the blur readable but not overpowering.
-    u.aperture.value = (0.0001 + 0.003 / Math.max(4, focus)) * this.dofW;
+    // (28 Dec: wider, as in the clip's celebration close-ups, where the crowd is a soft wash.)
+    u.aperture.value = (0.0001 + 0.005 / Math.max(4, focus)) * this.dofW;
     u.nearClip.value = c.near;
     u.farClip.value = c.far;
-    u.maxblur.value = 0.009 * this.dofW;
+    u.maxblur.value = 0.013 * this.dofW;
   }
 
   private drawDebug(d?: DebugDraw) {
