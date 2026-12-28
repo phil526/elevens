@@ -1,4 +1,5 @@
-# Gives the scanned players (tools/players/rig_scans.py) working fingers.
+# Gives the scanned players (tools/players/rig_scans.py) working fingers. Superseded for the
+# shipped bodies by graft_hands.py (clean modelled hands), which reuses this file's hand fit.
 #
 #   /home/user/bpyenv/bin/python tools/players/finger_rig.py --key b --dir /tmp/scans [--straight 0.5]
 #
