@@ -29,6 +29,7 @@ def arg(name, default=None):
 SCAN = arg('--scan'); KEY = arg('--key', 'a'); OUT = arg('--out', '/tmp/scans')
 WAIST, SHORTS_HEM, SOCK_TOP, BOOT_TOP = [float(v) for v in arg('--hems', '0.91,0.63,0.49,0.12').split(',')]
 TRIS = int(arg('--tris', '22000'))
+SLEEVE_END = float(arg('--sleeve', '0.62'))   # sleeve hem as a fraction of the upper arm, shoulder -> elbow
 TEX = int(arg('--tex', '2048'))
 MASK = 1024
 HEIGHT = 1.80
@@ -68,6 +69,9 @@ def import_scan():
     ext = P.max(0) - P.min(0)
     if ext[1] > ext[2] * 1.2:    # y up: lay it the Blender way (z up)
         P = np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1)
+    ext = P.max(0) - P.min(0)
+    if ext[1] > ext[0]:          # arms spread along y (Tripo faces +-x): turn it a quarter round
+        P = np.stack([P[:, 1], -P[:, 0], P[:, 2]], 1)
     H = P[:, 2].max() - P[:, 2].min()
     P = (P - [0, 0, P[:, 2].min()]) * (HEIGHT / H)
     # toes point forward: the feet's centre lies in front of the ankles. Forward must be -y.
@@ -347,7 +351,10 @@ def kit_mask(sc, arm, alb):
     for f in me.polygons:
         c = co[list(f.vertices)].mean(0)
         x, y, z = c
-        if z > neck_z + 0.01 or z < BOOT_TOP: continue
+        if z < BOOT_TOP or z > neck_z + 0.08: continue
+        # above the neck joint only the shoulder tops are shirt; the neck itself is skin
+        nk = bones['neck'][0]
+        if z > neck_z + 0.01 and np.hypot(x - nk[0], y - nk[1]) < 0.085: continue
         if any(((c - w) @ d) > -0.06 and np.linalg.norm(c - w) < 0.3 for w, d in hands): continue
         U = np.array([uvl[l].uv[:] for l in f.loop_indices])
         ws = rng.dirichlet(np.ones(len(U)), 6); ws = np.vstack([ws, np.full(len(U), 1 / len(U))])
@@ -355,9 +362,11 @@ def kit_mask(sc, arm, alb):
         px = a[np.clip(((1 - pts[:, 1]) * H_).astype(int), 0, H_ - 1), np.clip((pts[:, 0] * W_).astype(int), 0, W_ - 1)]
         mx, mn = px.max(1), px.min(1); sat = (mx - mn) / np.maximum(mx, 1e-3); lum = px @ np.array([0.299, 0.587, 0.114])
         if np.median(sat) > 0.2 or np.median(lum) < 0.12: continue
-        arm_d = min(seg_d(c, bones[f'{S_}Arm'][0], bones[f'{S_}ForeArm'][0])[0] for S_ in ('Left', 'Right'))
+        arm_d, arm_t = min(seg_d(c, bones[f'{S_}Arm'][0], bones[f'{S_}ForeArm'][0]) for S_ in ('Left', 'Right'))
         spine_d = seg_d(c, np.array([0, bones['Hips'][0][1], 0.9]), np.array([0, bones['neck'][0][1], neck_z]))[0]
-        if arm_d < spine_d * 0.8 and abs(x) > 0.14 and z > WAIST: cat[f.index] = 2
+        if arm_d < spine_d * 0.8 and abs(x) > 0.14 and z > WAIST:
+            # short sleeves end part way down the upper arm: below that pale skin is still skin
+            if arm_t < SLEEVE_END: cat[f.index] = 2
         elif z >= WAIST: cat[f.index] = 1
         elif z >= SHORTS_HEM - 0.04: cat[f.index] = 3
         elif z < SOCK_TOP + 0.04: cat[f.index] = 4

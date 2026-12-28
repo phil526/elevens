@@ -37,9 +37,10 @@ describe('kits react to the weather and the match', () => {
     const warm = count(false, false), night = count(true, false), snow = count(true, true);
     expect(warm.gloves).toBe(0);
     expect(warm.tights).toBe(0);
-    expect(warm.sleeves).toBeGreaterThan(0.04);
-    expect(warm.sleeves).toBeLessThan(0.22);
-    expect(night.sleeves).toBeGreaterThan(warm.sleeves + 0.2);
+    // 28 Dec 2026: no base layers on warm days (the sleeved arms looked wrong on the new bodies).
+    expect(warm.sleeves).toBe(0);
+    expect(night.sleeves).toBeGreaterThan(0.12);
+    expect(night.sleeves).toBeLessThan(0.35);
     expect(night.gloves).toBeGreaterThan(0.1);
     expect(snow.gloves).toBeGreaterThan(night.gloves + 0.15);
     expect(snow.tights).toBeGreaterThan(night.tights);

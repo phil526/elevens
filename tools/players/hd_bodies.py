@@ -1,16 +1,16 @@
 # 28 Dec 2026 (Philip 15:39: "do fresh models starting from scratch ... no longer use old skewered
 # disfigured models"): player bodies built from new ChatGPT sheets (front, back, both sides) made
-# 3D by Higgsfield (Hunyuan 3D v3.1 multiview, HD), rigged by Higgsfield's auto-rigger (Meshy).
-# The auto-rigger's skeleton already carries the Elevens joint names (Hips, Spine02, Spine01,
-# Spine, neck, Head, head_end, headfront, arms, legs), so its own skin weights are kept: no donor
-# body, no weight transfer and no grafted hands (those were what left the old bodies misshapen).
-# The bodies have no finger bones; the hands keep the shape they were drawn with (hands.ts and
-# handcraft.ts switch themselves off for bodies without fingers).
+# 3D by Tripo through Higgsfield (tripo_h3_1_multiview_to_3d, views FRONT, LEFT, BACK, RIGHT).
+# Rigged for free in Blender by tools/players/self_rig.py: the template skeleton
+# (data/template-rig.glb, Elevens joint names) is fitted inside the scan, skin weights come from
+# heat weighting a voxel remesh of the scan itself (no donor body, no grafted hands), and finger
+# bones are added from the scan's own hand shape so hands.ts/handcraft.ts can curl them loosely.
 #
 #   1. prep: /home/user/bpyenv/bin/python tools/players/hd_bodies.py prep --scan s.glb --key a --out D
 #      -> D/body-a-lo.glb (game mesh, baked albedo) + body-a-albedo.png + body-a-normal.png
-#   2. upload body-a-lo.glb, rig it with Higgsfield (use_case rigging, height 1.8), download it
-#   3. rig:  /home/user/bpyenv/bin/python tools/players/hd_bodies.py rig --rigged r.glb --key a --out D
+#   2. /home/user/bpyenv/bin/python tools/players/self_rig.py --lo D/body-a-lo.glb --out D/body-a-rigged.glb
+#   3. rig:  /home/user/bpyenv/bin/python tools/players/hd_bodies.py rig --rigged D/body-a-rigged.glb
+#            --key a --out D --hems waist,shorts,socks,boots   (metres at 1.8 m, measured per sheet)
 #      -> D/body-a-raw.glb + body-a-kit.png (arms in the Elevens A-pose, kit mask)
 #   4. node tools/players/finish_bodies.mjs D a
 import os, sys

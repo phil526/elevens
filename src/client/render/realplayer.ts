@@ -51,7 +51,7 @@ const RUN_ARMS = {
   back: 0.3, // centre of the swing: upper arm a little behind vertical
   swing: [0.58, 0.92] as const, // swing either side of the centre, jog -> sprint
   elbow: [1.3, 1.42] as const, // elbow bend at mid swing (about 75 -> 81 degrees)
-  close: [0.14, 0.45] as const, // extra bend as the arm swings forward, jog -> sprint (the hand comes up)
+  close: [0.3, 0.6] as const, // extra bend as the arm swings forward, jog -> sprint (the hand comes up)
   flare: [0.22, 0.4] as const, // the arm swings out from the body as it goes back (seen from behind)
   open: 0.3, // the elbow opens this much at the back of the swing
   weight: 0.9, // how far this overrides the captured arms

@@ -318,3 +318,21 @@ Philip: "This player's back still looks disfigured". The scans' weights were cop
   takes are in project files elevens/running-dec28/kimodo-takes/.
 - Reference videos (our players, behind/side/front, jog and sprint) and before/after videos are in
   project files elevens/running-dec28/. Filmed with scratch shots-run.mjs (one player, set speeds).
+
+## 28 Dec 15:39: fresh Tripo player bodies
+
+- Philip 15:39: the animations were fine but the model was disfigured; wanted fresh models from
+  scratch with his workflow (ChatGPT sheets, then an HD 3D model through Higgsfield), and at 16:01
+  "Tripo via the Higgsfield MCP". Three new players drawn in ChatGPT (front, back, both sides):
+  a blond (body-a), a Black player (body-b), a bearded Mediterranean player (body-c). Each made in
+  Tripo (18 credits each). Sheets, views and raw scans: project files elevens/player-refs-dec28b/.
+- Rigging is free and local (tools/players/self_rig.py, then hd_bodies.py rig, then
+  finish_bodies.mjs). Weld seams before weighting or the shirt cracks along UV seams. Tripo scans
+  face +-x; rig_scans.import_scan turns them. Sleeves end at 0.62 of the upper arm (--sleeve).
+- Finger bones are made from each scan's hands. The fingers were modelled touching, so curls are
+  capped (hands.ts CURL_MAX 0.6, THUMB_MAX 0.4; handcraft clips at 55%).
+- Base-layer sleeves: none on warm days now; 22% in the cold, 20% in snow, 60% of keepers
+  (KIT_WEATHER). Philip found the sleeved arms looked wrong.
+- Running arms: RUN_ARMS.close 0.3-0.6 (was 0.14-0.45) so the forearm comes up towards the chest
+  on the forward swing instead of reaching out. Before/after: player-refs-dec28b/sprint-before-after.mp4.
+- Pitchside people are still on the older bodies (Philip 09:53: not yet).
