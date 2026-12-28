@@ -39,16 +39,16 @@ for s, S_ in (('l', 'Left'), ('r', 'Right')):
 
 BODIES = {
     # Light skin, all-round athlete.
-    'a': dict(race={'caucasian': 0.85, 'african': 0.05, 'asian': 0.1}, muscle={'average': 0.35, 'max': 0.65}, weight={'average': 0.8, 'min': 0.2},
-              extra={'torso/torso-vshape-incr': 0.55, 'torso/measure-shoulder-dist-incr': 0.45, 'torso/torso-muscle-pectoral-incr': 0.3, 'torso/torso-muscle-dorsi-incr': 0.4},
+    'a': dict(race={'caucasian': 0.85, 'african': 0.05, 'asian': 0.1}, muscle={'average': 0.7, 'max': 0.3}, weight={'average': 0.5, 'min': 0.5},
+              extra={'torso/measure-waist-circ-decr': 0.6, 'torso/torso-scale-horiz-decr': 0.55, 'torso/torso-scale-depth-decr': 0.3, 'torso/measure-bust-circ-decr': 0.35, 'torso/measure-shoulder-dist-decr': 0.45, 'head/head-scale-horiz-incr': 0.32, 'head/head-scale-vert-incr': 0.32, 'head/head-scale-depth-incr': 0.32},
               skin=(0.902, 0.706, 0.557), hair=(0.16, 0.10, 0.06), lips=(0.72, 0.42, 0.38)),
     # Dark skin, powerful build.
-    'b': dict(race={'african': 0.9, 'caucasian': 0.1}, muscle={'average': 0.15, 'max': 0.85}, weight={'average': 1.0},
-              extra={'torso/torso-vshape-incr': 0.6, 'torso/measure-shoulder-dist-incr': 0.5, 'torso/torso-muscle-pectoral-incr': 0.45, 'torso/torso-muscle-dorsi-incr': 0.5},
+    'b': dict(race={'african': 0.9, 'caucasian': 0.1}, muscle={'average': 0.55, 'max': 0.45}, weight={'average': 0.6, 'min': 0.4},
+              extra={'torso/measure-waist-circ-decr': 0.55, 'torso/torso-scale-horiz-decr': 0.45, 'torso/torso-scale-depth-decr': 0.25, 'torso/measure-bust-circ-decr': 0.25, 'torso/measure-shoulder-dist-decr': 0.35, 'head/head-scale-horiz-incr': 0.3, 'head/head-scale-vert-incr': 0.3, 'head/head-scale-depth-incr': 0.3},
               skin=(0.361, 0.239, 0.165), hair=(0.035, 0.03, 0.028), lips=(0.30, 0.17, 0.14)),
     # Medium skin, lean and quick.
-    'c': dict(race={'caucasian': 0.45, 'asian': 0.3, 'african': 0.25}, muscle={'average': 0.5, 'max': 0.5}, weight={'average': 0.55, 'min': 0.45},
-              extra={'torso/torso-vshape-incr': 0.45, 'torso/measure-shoulder-dist-incr': 0.35, 'torso/torso-muscle-dorsi-incr': 0.3},
+    'c': dict(race={'caucasian': 0.45, 'asian': 0.3, 'african': 0.25}, muscle={'average': 0.7, 'max': 0.3}, weight={'average': 0.35, 'min': 0.65},
+              extra={'torso/measure-waist-circ-decr': 0.65, 'torso/torso-scale-horiz-decr': 0.6, 'torso/torso-scale-depth-decr': 0.35, 'torso/measure-bust-circ-decr': 0.35, 'torso/measure-shoulder-dist-decr': 0.5, 'head/head-scale-horiz-incr': 0.32, 'head/head-scale-vert-incr': 0.32, 'head/head-scale-depth-incr': 0.32},
               skin=(0.725, 0.510, 0.345), hair=(0.06, 0.045, 0.035), lips=(0.56, 0.33, 0.28)),
 }
 
@@ -142,11 +142,11 @@ def build(key, spec):
         if b.startswith('upperarm') or b.startswith('clavicle'):
             if b.startswith('clavicle'): cat[i] = 1; continue
             a, e = sh[s], el[s]; t = np.dot(P[i] - a, e - a) / np.dot(e - a, e - a)
-            if t < SLEEVE_END: cat[i] = 2; off[i] = 0.006 + 0.008 * max(0, t) / SLEEVE_END
+            if t < SLEEVE_END: cat[i] = 2; off[i] = 0.005 + 0.008 * max(0, t) / SLEEVE_END
             continue
         if b.startswith('spine') or b == 'pelvis' or b.startswith('thigh'):
             if z[i] >= WAIST and not b.startswith('thigh'):
-                cat[i] = 1; off[i] = 0.006 + 0.009 * float(sstep(1.12, WAIST, z[i]))
+                cat[i] = 1; off[i] = 0.005 + 0.011 * float(sstep(1.2, WAIST, z[i]))
             elif z[i] >= SHORTS_HEM:
                 cat[i] = 3; off[i] = 0.008 + 0.016 * float(sstep(0.86, SHORTS_HEM, z[i]))
             continue
