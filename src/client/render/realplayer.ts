@@ -265,7 +265,9 @@ export function faceDetail(mesh: THREE.SkinnedMesh, albedo: CanvasImageSource & 
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     if (y < chinY - 0.035 || y > mouthY + 0.004 || z < -0.02) continue;
-    const lip = 1 - sm01((y - (mouthY - 0.006)) / 0.01);
+    // A sharp hinge line between the lips (28 Dec: a soft 1 cm band stretched the lower lip into a
+    // tongue-like blob when the mouth opened); the lower lip moves with the jaw as one piece.
+    const lip = 1 - sm01((y - (mouthY - 0.003)) / 0.004);
     const side = 1 - sm01((Math.abs(x) - 0.035) / 0.04);
     const under = sm01((y - (chinY - 0.035)) / 0.025);
     a[i * 3 + 1] = lip * side * under * sm01((z + 0.02) / 0.04);
@@ -274,7 +276,7 @@ export function faceDetail(mesh: THREE.SkinnedMesh, albedo: CanvasImageSource & 
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     if (z < 0.03 || Math.abs(x) > 0.032) continue;
-    a[i * 3 + 2] = (1 - sm01(Math.abs(y - mouthY) / 0.0045)) * (1 - sm01((Math.abs(x) - 0.02) / 0.012));
+    a[i * 3 + 2] = (1 - sm01(Math.abs(y - (mouthY - 0.001)) / 0.0035)) * (1 - sm01((Math.abs(x) - 0.014) / 0.012));
   }
   if (albedo && albedo.width > 0) {
     const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(albedo.width, albedo.height) : Object.assign(document.createElement('canvas'), { width: albedo.width, height: albedo.height });
@@ -885,7 +887,7 @@ vMirror = determinant(mat3(modelMatrix)) < 0.0 ? -1.0 : 1.0;
 ${hasFace ? `vFace = aFace;
 // An open mouth: the chin and lower lip swing down about the jaw hinge (before skinning).
 if (aFace.y > 0.001 && uMouth > 0.001) {
-  float ang = uMouth * 0.21 * aFace.y; // (28 Dec: a wider shout, as in the clip's celebrations)
+  float ang = uMouth * 0.13 * aFace.y; // (28 Dec: a big gape read as disfigured; a smaller opening with a grin reads as a shout)
   vec2 r = transformed.yz - uHinge;
   float c = cos(ang), s = sin(ang);
   transformed.yz = uHinge + vec2(r.x * c - r.y * s, r.x * s + r.y * c);
@@ -1061,7 +1063,8 @@ float kNoise(vec3 p) {
           // lower part stays the dark of the mouth (28 Dec, gap 6: the clip's scorers grin and roar).
           if (uMouth > 0.05) {
             float mY = uHinge.x - 0.03;
-            float top = smoothstep(mY - 0.0025, mY - 0.0002, b.y) * (1.0 - smoothstep(mY + 0.0015, mY + 0.003, b.y));
+            // Only just above the lip line, where the jaw barely moves: lower down the band stretches with the jaw.
+            float top = smoothstep(mY, mY + 0.0012, b.y) * (1.0 - smoothstep(mY + 0.0028, mY + 0.0042, b.y));
             float teeth = smoothstep(0.6, 0.92, vFace.z) * top * smoothstep(0.1, 0.4, uMouth) * (0.6 + 0.35 * max(0.0, uExpr.y)) * (1.0 - smoothstep(0.012, 0.02, abs(b.x)));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.58, 0.5) * (0.7 + 0.3 * (1.0 - smoothstep(0.004, 0.018, abs(b.x)))), teeth);
           }
@@ -2038,9 +2041,9 @@ export class RealPlayerModel {
   private updateFace(p: ViewPlayer, dt: number, time: number, speed: number, reaction: string | null, cheering: boolean) {
     const w = (f: number) => Math.abs(Math.sin(time * f + this.id * 1.7));
     let target = 0;
-    if (cheering || p.action.type === 'celebrate') target = 0.75 + 0.25 * w(8);
+    if (cheering || p.action.type === 'celebrate') target = 0.42 + 0.18 * w(8);
     else if (reaction === 'protest' || reaction === 'appeal' || reaction === 'urge' || reaction === 'point') target = 0.25 + 0.6 * w(7);
-    else if (reaction === 'armsUp' || reaction === 'fistPump' || reaction === 'kneeSlide') target = 0.85;
+    else if (reaction === 'armsUp' || reaction === 'fistPump' || reaction === 'kneeSlide') target = 0.55;
     else if (reaction === 'huddle') target = 0.45 + 0.4 * w(6);
     else if (reaction === 'badgeKiss') target = 0.05;
     else if (reaction === 'highFive' || reaction === 'clap') target = 0.25 + 0.3 * w(5);

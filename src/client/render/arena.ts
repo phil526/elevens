@@ -433,6 +433,9 @@ function fanMaterial(): THREE.MeshLambertMaterial {
             transformed.x = x * cos(a);
             transformed.z += x * sin(a) * twirl;
             transformed.y += 0.58 * show - 0.58 + 0.06 * sin(uTime * 3.0 + ph * 9.0) * sing;
+            float u = clamp(x / 0.31, -1.0, 1.0);
+            transformed.y -= (1.0 - u * u) * 0.09 * (1.0 - twirl);
+            transformed.z -= (1.0 - u * u) * 0.04 * (1.0 - twirl);
             transformed.x *= mix(0.3, 1.0, show);
           }
         }`)
@@ -449,7 +452,7 @@ function fanMaterial(): THREE.MeshLambertMaterial {
 }
 
 /**
- * One fan standing on the tread at the origin, facing -z: about 130 triangles, or 154 with a scarf.
+ * One fan standing on the tread at the origin, facing -z: about 146 triangles, or 178 with a scarf.
  * Seen from the pitch a fan is a few pixels tall, so hidden caps are left off and heads and hair
  * are kept coarse; supporters without a scarf get a body with no scarf triangles at all.
  */
@@ -466,21 +469,26 @@ function fanGeometry(q: number, scarf = true): THREE.BufferGeometry {
   // Torso caps are hidden inside the shoulders and hips.
   const torso = new THREE.CylinderGeometry(0.2, 0.17, 0.62, seg, 1, true).scale(1, 1, 0.62).translate(0, 1.23, 0);
   const shoulders = new THREE.CylinderGeometry(0.22, 0.2, 0.12, seg, 1).scale(1, 1, 0.62).translate(0, 1.5, 0);
-  const hips = new THREE.BoxGeometry(0.3, 0.9, 0.2).translate(0, 0.47, 0);
-  const arm = (x: number) => new THREE.CylinderGeometry(0.055, 0.05, 0.6, 5, 1, true).rotateZ(x * 0.4).translate(x, 1.2, 0.02);
+  // Legs and seat (28 Dec: a single 0.9 m box read as a pillar; two tapered legs under a rounded
+  // seat read as a person standing in the row, with the seat back showing between the knees).
+  const pelvis = new THREE.CylinderGeometry(0.16, 0.15, 0.2, 6, 1, true).scale(1, 1, 0.66).translate(0, 0.86, 0);
+  const leg = (x: number) => new THREE.CylinderGeometry(0.075, 0.055, 0.8, 4, 1, true).rotateY(Math.PI / 4).translate(x, 0.42, 0.01);
+  const arm = (x: number) => new THREE.CylinderGeometry(0.05, 0.042, 0.6, 5, 1, true).rotateZ(x * 0.4).translate(x, 1.2, 0.02);
   const head = new THREE.SphereGeometry(0.105, 6, 4).scale(0.92, 1.08, 1).translate(0, 1.71, 0.01);
   const neck = new THREE.CylinderGeometry(0.055, 0.06, 0.12, 5, 1, true).translate(0, 1.58, 0);
   const hair = new THREE.SphereGeometry(0.112, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(0.95, 1.05, 1.02).translate(0, 1.73, -0.01);
   const parts = [
     part(torso, 0, (y) => 0.62 + 0.38 * THREE.MathUtils.clamp((y - 0.92) / 0.62, 0, 1)),
     part(shoulders, 0),
-    part(hips, 0, () => 0.3),
+    part(pelvis, 0, () => 0.3), part(leg(-0.085), 0, () => 0.26), part(leg(0.085), 0, () => 0.26),
     part(arm(-0.26), 2), part(arm(0.26), 2),
     part(head, 1), part(neck, 1),
     part(hair, 3),
   ];
   // Scarf held above the head (moved into place, or hidden, in the shader): a striped front and back.
-  if (scarf) for (const [ry, z] of [[Math.PI, -0.0375], [0, -0.0225]] as const) parts.push(part(new THREE.PlaneGeometry(0.74, 0.13, 6, 1).rotateY(ry).translate(0, 2.2, z), 4));
+  // (28 Dec: narrower, and it sags between the hands in the shader, so a stand of scarves no longer
+  // reads as rows of flat white bars.)
+  if (scarf) for (const [ry, z] of [[Math.PI, -0.0375], [0, -0.0225]] as const) parts.push(part(new THREE.PlaneGeometry(0.62, 0.11, 8, 1).rotateY(ry).translate(0, 2.2, z), 4));
   return mergeGeometries(parts);
 }
 
