@@ -17,6 +17,7 @@ export interface HandBank {
 }
 
 const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const;
+const MAX_BLEND = 0.55;
 
 /** Non-looping clips stop here (seconds) while the moment lasts, before their own "relax" ending. */
 const HOLD: Record<string, number> = { Point: 2.3, Halt: 1.8, Beckon: 2.5, Catch: 1.4, Approve: 1.6 };
@@ -84,7 +85,9 @@ export class HandcraftPlayer {
       st.t += dt;
       const c = this.bank.clips[st.clip];
       const t = c.loop ? st.t : Math.min(st.t, HOLD[st.clip] ?? Infinity);
-      if (st.w > 0.01) this.pose(s, st.clip, t, Math.min(1, st.w));
+      // At most a little over half of the captured curl: the HD bodies' fingers are modelled touching
+      // and tear apart in a full fist (28 Dec 2026).
+      if (st.w > 0.01) this.pose(s, st.clip, t, Math.min(1, st.w) * MAX_BLEND);
     }
   }
 

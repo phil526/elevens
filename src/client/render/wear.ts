@@ -158,7 +158,8 @@ export interface KitGear {
 
 /** How likely each look is (per player, fixed by his name so he wears the same each cold match). */
 export const KIT_WEATHER = {
-  sleevesAlways: 0.12, sleevesCold: 0.38, sleevesSnow: 0.18, keeperSleeves: 0.6,
+  // 28 Dec 2026: no base layers on warm days (Philip found the sleeved arms looked wrong); fewer at night.
+  sleevesAlways: 0, sleevesCold: 0.22, sleevesSnow: 0.2, keeperSleeves: 0.6,
   glovesCold: 0.22, glovesSnow: 0.28,
   tightsCold: 0.14, tightsSnow: 0.18,
   /** Share of outfielders who untuck their shirt / roll their socks down at some point, and from when (share of the match played). */

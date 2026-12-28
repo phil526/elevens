@@ -25,6 +25,9 @@ const THUMB_BEND = [0.45, 0.75, 0.95] as const;
 const CLOSE_IN = [0, 0.07, 0, -0.06, -0.12] as const;
 
 const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const;
+/** Most a finger (and the thumb) curls on the HD bodies (28 Dec 2026), as a share of full curl. */
+const CURL_MAX = 0.6;
+const THUMB_MAX = 0.4;
 
 /** Goal reactions and captured celebration clips: what the hands do (left, right). */
 const REACT_HANDS: Record<string, [HandShapeName, HandShapeName]> = {
@@ -101,7 +104,9 @@ export class Hands {
       const want = s === 0 ? left : right, cur = this.curl[s];
       for (let f = 0; f < 5; f++) cur[f] += (want[f] - cur[f]) * e;
       for (const b of this.bones[s]) {
-        const c = cur[b.f];
+        // The HD bodies' finger bones are fitted to fingers modelled together, so they curl to a
+        // loose fist at most: a full fist would pull the touching fingers apart.
+        const c = cur[b.f] * (b.f === 0 ? THUMB_MAX : CURL_MAX);
         const ang = c * (b.f === 0 ? THUMB_BEND[b.k] : FINGER_BEND[b.k]);
         this.q.setFromAxisAngle(b.curl, ang);
         b.bone.quaternion.copy(b.rest).multiply(this.q);
