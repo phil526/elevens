@@ -228,6 +228,12 @@ Thread "Close visual gaps in Elevens". Philip: "Do all 10." No credits spent.
 - render/hands.ts: the clips carry no finger motion, so each hand eases towards a shape every frame: relaxed cascade standing/walking, loose fist when running, fists in fist pumps and leaping celebrations, open hands for claps, the aeroplane, keepers and throw-ins, index finger for sky points, cupped hand at the ear. Bodies without finger bones skip it.
 - Faces are plainer than the old scans (no photo texture). Not tested: real Xbox pad, iPad, a real GPU.
 
+## 28 Dec 2026 (late night): working fingers and Handcraft hand animations
+
+- `tools/players/finger_rig.py` gives the scanned players real finger bones: the MakeHuman donor hand is posed onto each scanned hand (a similarity transform plus a curl per joint and a spread per knuckle, fitted with Powell so both surfaces meet), the fitted joints become the finger bones, the posed donor hands its finger weights over, finger texels that caught kit white or dark gaps are repainted in the hand's skin tone, and the fingers are straightened half way (`--straight 0.5`) and applied as the bind pose. Straightening further opened up the midfielder's tightly curled scan fingers into a clump with holes, so half way is the compromise: near enough straight for Handcraft, still the scan's natural shape.
+- Run after rig_scans.py: `python finger_rig.py --key K --dir /tmp/scans`, then `node finish_bodies.mjs /tmp/scans abc`.
+- `src/client/render/handcraft.ts` plays Handcraft clips (Kevin Ngo, MIT, credit in third-party-licences.txt) over render/hands.ts: Rest when standing, Point for pointing reactions and celebrations, Catch for keepers, Halt for protests, Beckon for urging and calling, Fatigue when dejected, Stretch for subs warming up. Clips fade in and out and non-looping ones hold before their relax ending while the moment lasts.
+
 ## 28 Dec 2026 (night): players from ChatGPT reference sheets
 
 Philip asked for the players to start as ChatGPT reference sheets (front, back, both sides) rendered as 3D, with the kit
