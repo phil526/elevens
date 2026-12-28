@@ -31,6 +31,7 @@ const ARMS: ReadonlySet<Seg> = new Set(['armL', 'foreL', 'armR', 'foreR'] as Seg
 import { canvasTex, numberTexture } from './textures';
 import { readableOn } from './look';
 import { Hands, HAND_SHAPES, reactHands, type HandShape } from './hands';
+import { HandcraftPlayer, handcraftFor, type HandBank } from './handcraft';
 
 const BODIES = [
   { file: 'body-a', tone: 0xe6b48e },
@@ -320,6 +321,8 @@ export const MOODS: Record<'calm' | 'joy' | 'effort' | 'anger', FaceExpr> = {
 export interface PlayerAssets {
   bodies: Body[];
   clips: Partial<Record<ClipName, ClipSrc>>;
+  /** Handcraft finger clips (render/handcraft.ts); optional, the procedural hand shapes stand in without them. */
+  handcraft?: HandBank | null;
 }
 
 let pending: Promise<PlayerAssets | null> | null = null;
@@ -517,7 +520,12 @@ export function loadPlayerAssets(base = 'models/'): Promise<PlayerAssets | null>
     const failed = loaded.filter((r) => r.status === 'rejected').length;
     playerAssetStatus = { state: 'ready', detail: `${bodies.length} bodies, ${Object.keys(clips).length} moves${failed ? `, ${failed} failed` : ''}` };
     console.info('[players] realistic models ready:', playerAssetStatus.detail);
-    return { bodies, clips };
+    let handcraft: HandBank | null = null;
+    try {
+      const r = await fetchRetry(`${base}handcraft.json`);
+      if (r.ok) handcraft = (await r.json()) as HandBank;
+    } catch { /* optional: the procedural finger shapes carry on alone */ }
+    return { bodies, clips, handcraft };
   })().catch((err) => {
     console.warn('[players] realistic models unavailable, using procedural players:', err);
     playerAssetStatus = { state: 'failed', detail: String((err as Error)?.message ?? err).slice(0, 160) };
@@ -1199,6 +1207,7 @@ export class RealPlayerModel {
   private faceRest: number | null = null;
   /** Finger bones (MakeHuman bodies, 28 Dec 2026): hand shapes for running, celebrating and saving. */
   private hands: Hands | null = null;
+  private handcraft: HandcraftPlayer | null = null;
   private handL = new Float32Array(5);
   private handR = new Float32Array(5);
   private alignFR = new THREE.Quaternion();
@@ -1325,6 +1334,10 @@ export class RealPlayerModel {
     }
     this.hands = new Hands(this.model);
     if (!this.hands.ok) this.hands = null;
+    if (this.hands && assets.handcraft) {
+      this.handcraft = new HandcraftPlayer(this.model, assets.handcraft, (id * 0.73) % 3);
+      if (!this.handcraft.ok) this.handcraft = null;
+    }
     // Standing ankle heights, for keeping planted feet on the grass.
     for (const side of ['Left', 'Right'] as const) {
       const f = this.model.getObjectByName(`${side}Foot`);
@@ -1676,7 +1689,19 @@ export class RealPlayerModel {
     if (this.shot && shotW > 0.25) set(this.shot.name === 'dive' || this.shot.name === 'catch' ? ['open', 'open'] : reactHands(this.shot.name) ?? reactHands(this.shot.kind));
     else if (reactW > 0.2) set(reactHands(kind));
     this.hands!.update(dt, L, R);
+    if (!this.handcraft) return;
+    // Handcraft clips over the shapes where one fits the moment; standing still, a slow breathing rest.
+    let clips: [string | null, string | null] | null = null, w = 1;
+    const keeperBusy = gk && (this.keeperW > 0.4 || this.diveW > 0.05);
+    if (gk && (a === 'catch' || (this.shot?.name === 'catch' && shotW > 0.25))) clips = handcraftFor('catch');
+    else if (this.shot && shotW > 0.25) clips = handcraftFor(this.shot.name) ?? handcraftFor(this.shot.kind);
+    else if (reactW > 0.2) clips = handcraftFor(kind);
+    else if (speed < 0.5 && !keeperBusy && !this.holdThrow && a !== 'throw') { clips = ['Rest', 'Rest']; w = 0.7; }
+    this.handcraft.update(dt, clips?.[0] ?? null, clips?.[1] ?? null, w, w);
   }
+
+  /** The Handcraft clips each hand is playing (tests). */
+  get handClips(): [string | null, string | null] { return this.handcraft?.playing ?? [null, null]; }
 
   /** Injured and down / being treated, and how badly he limps afterwards (render/moves7.ts), set by the renderer. */
   get injury() { return this.solver.injury; }
