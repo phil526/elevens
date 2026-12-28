@@ -30,6 +30,7 @@ const LEFT_ARM: ReadonlySet<Seg> = new Set(['armL', 'foreL'] as Seg[]);
 const ARMS: ReadonlySet<Seg> = new Set(['armL', 'foreL', 'armR', 'foreR'] as Seg[]);
 import { canvasTex, numberTexture } from './textures';
 import { readableOn } from './look';
+import { Hands, HAND_SHAPES, reactHands, type HandShape } from './hands';
 
 const BODIES = [
   { file: 'body-a', tone: 0xe6b48e },
@@ -1194,6 +1195,10 @@ export class RealPlayerModel {
   private alignFL = new THREE.Quaternion();
   /** How far below level the face looks in the bind pose (Head -> headfront), or null without those bones. */
   private faceRest: number | null = null;
+  /** Finger bones (MakeHuman bodies, 28 Dec 2026): hand shapes for running, celebrating and saving. */
+  private hands: Hands | null = null;
+  private handL = new Float32Array(5);
+  private handR = new Float32Array(5);
   private alignFR = new THREE.Quaternion();
   meshes: THREE.Mesh[] = [];
   /** Set by the renderer each frame: holding the ball overhead for a throw-in. */
@@ -1316,6 +1321,8 @@ export class RealPlayerModel {
         this.faceRest = Math.atan2(a.y - b.y, b.z - a.z);
       }
     }
+    this.hands = new Hands(this.model);
+    if (!this.hands.ok) this.hands = null;
     // Standing ankle heights, for keeping planted feet on the grass.
     for (const side of ['Left', 'Right'] as const) {
       const f = this.model.getObjectByName(`${side}Foot`);
@@ -1652,7 +1659,21 @@ export class RealPlayerModel {
     this.plantFeet(dt, this.ikOn);
     // Face and kit: open mouth when shouting, celebrating or out of breath; mud and sweat.
     this.updateFace(p, dt, time, speed, rc && (reactW > 0.05 || this.shot?.stage === 'react') ? rc.kind : null, shotW > 0.3 && !!this.shot && (CHEERS as readonly string[]).includes(this.shot.name));
+    if (this.hands) this.updateHands(p, dt, speed, a, shotW, reactW, rc?.kind ?? null);
     if (this.hair?.active && this.root.visible) this.hair.update(dt, this.root);
+  }
+
+  /** What the fingers do this frame (render/hands.ts): eased per hand towards a shape. */
+  private updateHands(p: ViewPlayer, dt: number, speed: number, a: string, shotW: number, reactW: number, kind: string | null) {
+    const run = sm01((speed - 2.2) / 3.5);
+    for (let f = 0; f < 5; f++) this.handL[f] = this.handR[f] = HAND_SHAPES.relaxed[f] + (HAND_SHAPES.run[f] - HAND_SHAPES.relaxed[f]) * run;
+    let L: HandShape = this.handL as unknown as HandShape, R: HandShape = this.handR as unknown as HandShape;
+    const set = (pair: readonly [keyof typeof HAND_SHAPES, keyof typeof HAND_SHAPES] | null) => { if (pair) { L = HAND_SHAPES[pair[0]]; R = HAND_SHAPES[pair[1]]; } };
+    const gk = p.role === 'GK';
+    if ((gk && (this.keeperW > 0.4 || this.diveW > 0.05 || a === 'dive' || a === 'catch' || a === 'throw')) || a === 'throw' || this.holdThrow) set(['open', 'open']);
+    if (this.shot && shotW > 0.25) set(this.shot.name === 'dive' || this.shot.name === 'catch' ? ['open', 'open'] : reactHands(this.shot.name) ?? reactHands(this.shot.kind));
+    else if (reactW > 0.2) set(reactHands(kind));
+    this.hands!.update(dt, L, R);
   }
 
   /** Injured and down / being treated, and how badly he limps afterwards (render/moves7.ts), set by the renderer. */
