@@ -200,14 +200,19 @@ function kitDetail(mesh: THREE.SkinnedMesh, scene: THREE.Object3D, bmp: ImageBit
     const dir = el.clone().sub(sh).normalize();
     const c = sh.clone().lerp(el, 0.42);
     // The median distance of the arm's own surface (the torso's side, a hand-width away, is left out).
-    const rs: number[] = [];
+    // (28 Dec: the scanned sleeves don't sit centred on the bone, so the band is centred on the
+    // sleeve's own ring of vertices and sized to it, instead of standing off one side.)
+    const ring: THREE.Vector3[] = [];
     for (let i = 0; i < n; i++) {
       const d = P(i).sub(c);
       const t = d.dot(dir);
-      if (Math.abs(t) < 0.03) { const r = d.sub(dir.clone().multiplyScalar(t)).length(); if (r < 0.085) rs.push(r); }
+      if (Math.abs(t) < 0.03) { const off = d.sub(dir.clone().multiplyScalar(t)); if (off.length() < 0.095) ring.push(off); }
     }
-    rs.sort((x, y) => x - y);
-    if (rs.length) band = { pos: c, dir, r: rs[Math.floor(rs.length / 2)] * 1.12 };
+    if (ring.length) {
+      const mid = ring.reduce((acc, v) => acc.add(v), new THREE.Vector3()).multiplyScalar(1 / ring.length);
+      const rs = ring.map((v) => v.distanceTo(mid)).sort((x, y) => x - y);
+      band = { pos: c.clone().add(mid), dir, r: rs[Math.floor(rs.length * 0.92)] * 1.12 };
+    }
   }
   return { front, band };
 }
@@ -494,7 +499,7 @@ export function loadPlayerAssets(base = 'models/'): Promise<PlayerAssets | null>
         for (let i = 0; i < pos.count; i++) {
           const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
           if (Math.abs(x) < 0.06 && y > 1.26 && y < 1.42 && z < backZ) backZ = z;
-          if (Math.abs(x) < 0.12 && y > 1.44 && y < 1.51 && z < nameZ) nameZ = z;
+          if (Math.abs(x) < 0.12 && y > 1.4 && y < 1.45 && z < nameZ) nameZ = z;
         }
         let detail: ReturnType<typeof kitDetail> = { front: new THREE.Vector3(0.1, 0.8, 0.12), band: null };
         try { detail = kitDetail(m, g.scene, bmp as ImageBitmap); } catch (e) { console.warn('[players] kit detail unavailable', e); }
@@ -616,6 +621,53 @@ function analyseClip(rig: THREE.Object3D, clip: THREE.AnimationClip): ClipSrc {
  * pose; the hips' bob and sway are scaled to the body's height.
  */
 const retargeted = new WeakMap<Body, Map<ClipSrc, THREE.AnimationClip>>();
+const WRIST = new Set(['LeftHand', 'RightHand']);
+
+/**
+ * A shirt-back decal (number or name) that follows the shirt's own curve (28 Dec): the plane is
+ * cut into strips and each vertex is pushed onto the bind-pose surface found by casting a ray at
+ * the back, so the print hugs the scanned shirt instead of standing off its sides or collar.
+ * Centred on its own origin (so mirroring by scale.x still works); the caller adds and attaches it.
+ */
+const backSurfaceCache = new WeakMap<THREE.BufferGeometry, Map<string, Float32Array>>();
+function backDecal(mesh: THREE.Mesh, w: number, h: number, cy: number, fallbackZ: number, material: THREE.Material): THREE.Mesh {
+  const nx = 13, ny = Math.max(2, Math.round(h / 0.03) + 1);
+  const key = `${w}|${h}|${cy}`;
+  let cache = backSurfaceCache.get(mesh.geometry);
+  if (!cache) backSurfaceCache.set(mesh.geometry, (cache = new Map()));
+  let zs = cache.get(key);
+  if (!zs) {
+    zs = new Float32Array(nx * ny);
+    const probe = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    probe.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    const dir = new THREE.Vector3(0, 0, 1);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = -w / 2 + (w * i) / (nx - 1), y = cy + h / 2 - (h * j) / (ny - 1);
+      ray.set(new THREE.Vector3(x, y, -0.6), dir);
+      ray.far = 0.6;
+      const hit = ray.intersectObject(probe, false)[0];
+      zs[j * nx + i] = hit ? hit.point.z : fallbackZ;
+    }
+    cache.set(key, zs);
+  }
+  let zc = Infinity;
+  for (const z of zs) zc = Math.min(zc, z);
+  zc -= 0.008;
+  const g = new THREE.PlaneGeometry(w, h, nx - 1, ny - 1);
+  const pa = g.attributes.position;
+  // PlaneGeometry runs left to right, top to bottom; the mesh is turned to face backwards, so local x is model -x.
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const v = j * nx + i;
+    const s = zs[j * nx + (nx - 1 - i)];
+    pa.setZ(v, zc - (s - 0.008));
+  }
+  g.computeVertexNormals();
+  const out = new THREE.Mesh(g, material);
+  out.position.set(0, cy, zc);
+  out.rotation.y = Math.PI;
+  return out;
+}
 
 function retarget(src: ClipSrc, body: Body, inPlace: boolean | 'xz'): THREE.AnimationClip {
   let cache = retargeted.get(body);
@@ -655,6 +707,8 @@ function retargetClip(src: ClipSrc, body: Body, inPlace: boolean | 'xz'): THREE.
     for (let n: THREE.Object3D | null = hips.parent; n && n !== body.scene; n = n.parent) topChar.premultiply(n.quaternion);
   }
   const values = new Map(bones.map((b) => [b.name, new Float32Array(times.length * 4)]));
+  const bindLocal = new Map<string, THREE.Quaternion>();
+  body.scene.traverse((o) => { if (WRIST.has(o.name)) bindLocal.set(o.name, o.quaternion.clone()); });
   const mixer = new THREE.AnimationMixer(src.rig);
   const action = mixer.clipAction(src.clip);
   action.play();
@@ -677,6 +731,10 @@ function retargetClip(src: ClipSrc, body: Body, inPlace: boolean | 'xz'): THREE.
       tgtChar.set(b.name, tc);
       const parentChar = b.parent ? tgtChar.get(b.parent)! : topChar;
       loc.copy(parentChar).invert().multiply(tc);
+      // Wrists (28 Dec): the capture rigs' bind hands are bent, so their clips fold our straight
+      // bind hands about 45 degrees and they hang off the arms. Keep a third of the clip's wrist.
+      const bind = WRIST.has(b.name) ? bindLocal.get(b.name) : undefined;
+      if (bind) { loc.copy(bind.clone().slerp(loc, 0.35)); tgtChar.set(b.name, parentChar.clone().multiply(loc)); }
       values.get(b.name)!.set([loc.x, loc.y, loc.z, loc.w], f * 4);
     }
   }
@@ -1344,23 +1402,21 @@ export class RealPlayerModel {
       this.feet.push({ side, lock: null, hold: new THREE.Vector3(), w: 0, ankleY: f ? f.getWorldPosition(new THREE.Vector3()).y : 0.09 });
     }
     // Back number, riding on the upper spine.
-    const numMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map: numberTexture(num, keeper ? '#111111' : '#' + kit.number.toString(16).padStart(6, '0')), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-    numMesh.position.set(0, 1.34, body.backZ - 0.012);
-    numMesh.rotation.y = Math.PI;
+    const numMesh = backDecal(body.mesh, 0.22, 0.22, 1.3, body.backZ, new THREE.MeshBasicMaterial({ map: numberTexture(num, keeper ? '#111111' : '#' + kit.number.toString(16).padStart(6, '0')), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    // (28 Dec: a touch lower and on the chest bone ('Spine' is the top of this rig's spine), so
+    // name and number sit on the scanned players' backs and move with them.)
     this.model.add(numMesh);
     this.model.updateMatrixWorld(true);
-    this.model.getObjectByName('Spine02')!.attach(numMesh);
+    (this.model.getObjectByName('Spine') ?? this.model.getObjectByName('Spine02')!).attach(numMesh);
     this.numMesh = numMesh;
     const numColour = keeper ? '#111111' : '#' + kit.number.toString(16).padStart(6, '0');
     // Surname above the number.
     if (extra.name) {
       const label = extra.name.toUpperCase();
-      const nameMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.05), new THREE.MeshBasicMaterial({ map: nameTexture(label, numColour), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-      nameMesh.position.set(0, 1.475, body.nameZ - 0.012);
-      nameMesh.rotation.y = Math.PI;
+      const nameMesh = backDecal(body.mesh, 0.3, 0.05, 1.43, body.nameZ, new THREE.MeshBasicMaterial({ map: nameTexture(label, numColour), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
       this.model.add(nameMesh);
       this.model.updateMatrixWorld(true);
-      this.model.getObjectByName('Spine02')!.attach(nameMesh);
+      (this.model.getObjectByName('Spine') ?? this.model.getObjectByName('Spine02')!).attach(nameMesh);
       this.decals.push(nameMesh);
     }
     // Small number on the front of the shorts.
