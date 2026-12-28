@@ -53,7 +53,7 @@ BODIES = {
 }
 
 # Kit heights in the game's metres (the kit shader in realplayer.ts is tuned to these).
-WAIST, SHORTS_HEM, SOCK_TOP, BOOT_TOP = 0.955, 0.615, 0.50, 0.13
+WAIST, SHORTS_HEM, SOCK_TOP, BOOT_TOP = 0.955, 0.555, 0.47, 0.13
 SLEEVE_END = 0.52   # fraction of the way from shoulder to elbow
 # categories: 0 skin, 1 shirt, 2 sleeve, 3 shorts, 4 socks, 5 boot, 6 hair, 7 eye
 CAT_MASK = {1: 0, 2: 1, 3: 2, 4: 3}
@@ -148,7 +148,7 @@ def build(key, spec):
             if z[i] >= WAIST and not b.startswith('thigh'):
                 cat[i] = 1; off[i] = 0.005 + 0.011 * float(sstep(1.2, WAIST, z[i]))
             elif z[i] >= SHORTS_HEM:
-                cat[i] = 3; off[i] = 0.008 + 0.016 * float(sstep(0.86, SHORTS_HEM, z[i]))
+                cat[i] = 3; off[i] = 0.009 + 0.011 * float(sstep(0.86, SHORTS_HEM, z[i]))
             continue
         if b.startswith('calf') or b.startswith('foot') or b.startswith('ball'):
             if z[i] < BOOT_TOP: cat[i] = 5; off[i] = 0.007
