@@ -198,13 +198,15 @@ function kitDetail(mesh: THREE.SkinnedMesh, scene: THREE.Object3D, bmp: ImageBit
   if (sh && el) {
     const dir = el.clone().sub(sh).normalize();
     const c = sh.clone().lerp(el, 0.42);
-    let sum = 0, cnt = 0;
+    // The median distance of the arm's own surface (the torso's side, a hand-width away, is left out).
+    const rs: number[] = [];
     for (let i = 0; i < n; i++) {
       const d = P(i).sub(c);
       const t = d.dot(dir);
-      if (Math.abs(t) < 0.02) { const r = d.sub(dir.clone().multiplyScalar(t)).length(); if (r < 0.12) { sum += r; cnt++; } }
+      if (Math.abs(t) < 0.03) { const r = d.sub(dir.clone().multiplyScalar(t)).length(); if (r < 0.085) rs.push(r); }
     }
-    if (cnt) band = { pos: c, dir, r: (sum / cnt) * 1.12 };
+    rs.sort((x, y) => x - y);
+    if (rs.length) band = { pos: c, dir, r: rs[Math.floor(rs.length / 2)] * 1.12 };
   }
   return { front, band };
 }
