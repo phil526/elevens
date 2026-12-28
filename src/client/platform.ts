@@ -46,7 +46,7 @@ export function onArcade(): boolean {
   if (typeof location === 'undefined') return false;
   return /^(phil526\.github\.io|(www\.)?trocaderoarcade\.com)$/.test(location.hostname) || new URLSearchParams(location.search).has('arcade');
 }
-export const ARCADE_URL = (/trocaderoarcade\.com$/.test(location.hostname) ? location.origin + '/' : 'https://www.trocaderoarcade.com/');
+export const ARCADE_URL = (typeof location !== 'undefined' && /trocaderoarcade\.com$/.test(location.hostname) ? location.origin + '/' : 'https://www.trocaderoarcade.com/');
 /** Leaves for the arcade's home page, a moment after the menu sound has started. */
 export function goToArcade(): void {
   setTimeout(() => { location.href = ARCADE_URL; }, 200);
