@@ -43,8 +43,19 @@ const BODIES = [
   { file: 'body-c', tone: 0xb98258 },
 ];
 const LOCO = ['idle', 'walk', 'jog', 'sprint'] as const;
-// How much the compact arm pump overrides the captured arms when running.
-const ARM_PUMP = 0.15;
+// Running arms, measured from the reference clip (players from behind and running at the camera):
+// upper arms a little out from the body, elbows near a right angle, hands at waist height,
+// a moderate swing opposite the legs that grows with speed.
+const RUN_ARMS = {
+  out: 0.28, // upper arm away from the body, radians (the walk's is 0.18)
+  back: 0.3, // centre of the swing: upper arm a little behind vertical
+  swing: [0.58, 0.92] as const, // swing either side of the centre, jog -> sprint
+  elbow: [1.3, 1.42] as const, // elbow bend at mid swing (about 75 -> 81 degrees)
+  close: [0.14, 0.45] as const, // extra bend as the arm swings forward, jog -> sprint (the hand comes up)
+  flare: [0.22, 0.4] as const, // the arm swings out from the body as it goes back (seen from behind)
+  open: 0.3, // the elbow opens this much at the back of the swing
+  weight: 0.9, // how far this overrides the captured arms
+};
 /** Walking arms: how far (radians) each upper arm hangs out from the side of the body. */
 const WALK_ARM_OUT = 0.18;
 /** Walking arms: forearm turn (radians, about the hanging forearm) that brings the palms round to the thighs. */
@@ -1713,7 +1724,7 @@ export class RealPlayerModel {
     const runW = Math.min(1, Math.max(0, (speed - 1.2) / 2)) * gaitOff * (1 - this.procW) * (1 - kickW) * (1 - slideW) * (1 - shotW);
     this.dribW += ((this.dribbling ? 1 : 0) - this.dribW) * (1 - Math.exp(-dt * 6));
     const dW = this.dribW * Math.min(1, speed / 0.6) * (1 - this.procW) * (1 - kickW) * (1 - slideW) * (1 - shotW);
-    if (runW > 0.001) this.applyRunLayer(runW, speed);
+    if (runW > 0.001) { this.applyRunLayer(runW, speed); this.applyRunArms(runW, speed); }
     if (dW > 0.001) this.applyDribbleArms(dW, speed);
     // Walking: arms hang close to the body with a small, soft swing (see applyWalkArms).
     const armFree = (1 - this.procW) * (1 - kickW) * (1 - slideW) * (1 - shotW) * (1 - this.dribW);
@@ -2608,31 +2619,17 @@ export class RealPlayerModel {
 
   /**
    * The generated run clips lean the body far forward and fling the arms out behind with open
-   * hands, which reads as a cartoon dash rather than a footballer. This layer, synced to the
-   * shared gait phase, stands the torso up a little and drives the arms in a compact pump:
-   * elbows bent near 90 degrees, each arm swinging opposite its leg, wider when sprinting.
-   * Legs and hips keep the mocap untouched, so foot contact stays exact.
+   * hands, which reads as a cartoon dash rather than a footballer. This layer stands the torso
+   * up a little and takes most of the pelvis yaw out; the arms are set by applyRunArms.
+   * Legs keep the mocap untouched, so foot contact stays exact.
    */
   private applyRunLayer(w: number, speed: number) {
     const sprintK = Math.min(1, Math.max(0, (speed - 6) / 2.5));
     // The run_fast captures are already upright: only a touch more drive when sprinting.
     const lean = (0.02 + 0.07 * sprintK) * w; // radians, positive = forward
-    const amp = 0.7 + 0.3 * sprintK;
-    const c = Math.cos(this.phase * Math.PI * 2); // +1 when the left foot is furthest forward
-    const slx = -0.2 + amp * c, srx = -0.2 - amp * c; // left arm back as the left leg goes forward
-    const elbow = -(1.45 + 0.15 * sprintK);
     const topQ = _q2.identity();
     for (let n: THREE.Object3D | null = this.top; n && n !== this.model; n = n.parent) topQ.premultiply(n.quaternion);
-    const chestDelta = new THREE.Quaternion();
     const tmp = new THREE.Quaternion();
-    // Twist each arm about its own length so the palms face the body instead of the sky
-    // (the A-pose bind leaves them turned up once the elbow bends).
-    const twistL = new THREE.Quaternion().setFromAxisAngle(DOWN, -1.3), twistR = new THREE.Quaternion().setFromAxisAngle(DOWN, 1.3);
-    const armQ = (x: number, z: number, el: number | null, align: THREE.Quaternion, twist: THREE.Quaternion) => {
-      const q = chestDelta.clone().multiply(rot(tmp, x, z)).multiply(twist);
-      if (el !== null) q.multiply(rot(tmp, el, 0));
-      return q.multiply(align);
-    };
     for (const r of this.rig) {
       const parentOut = r.parent >= 0 ? this.rig[r.parent].outChar : topQ;
       const base = new THREE.Quaternion().copy(parentOut).multiply(r.bone.quaternion);
@@ -2644,17 +2641,42 @@ export class RealPlayerModel {
         const tw = new THREE.Quaternion(0, delta.y, 0, delta.w).normalize();
         out = new THREE.Quaternion().slerp(tw.invert(), 0.8 * w).multiply(delta).multiply(r.restChar);
       } else if (r.bone.name === 'Spine') out = rot(new THREE.Quaternion(), lean, 0).multiply(base);
-      else if (r.seg === 'armL' || r.seg === 'foreL' || r.seg === 'armR' || r.seg === 'foreR') {
-        const left = r.seg === 'armL' || r.seg === 'foreL';
-        const fore = r.seg === 'foreL' || r.seg === 'foreR';
-        const t = armQ(left ? slx : srx, left ? 0.14 : -0.14, fore ? elbow : null, left ? this.alignL : this.alignR, left ? twistL : twistR).multiply(r.restChar);
-        out = base.clone().slerp(t, w * ARM_PUMP);
-      }
-      if (r.bone.name === 'Spine02') chestDelta.copy(out).multiply(tmp.copy(r.restChar).invert());
       r.outChar.copy(out);
       r.bone.quaternion.copy(parentOut).invert().multiply(out);
     }
   }
+
+  /**
+   * Running arms (Philip, 28 Dec: "the arms of players ... still looks off", match the reference
+   * clip). The captured runs hold the hands on the hips when jogging and flail the forearms up
+   * to the chest when sprinting. Footballers in the clip run with the upper arms a little out
+   * from the body, elbows bent near a right angle, hands at waist height and a moderate swing
+   * opposite the legs, bigger when sprinting. Arm directions are in character space (like the
+   * walk's), so they hang the same whatever the clip does with the chest; the forearm closes a
+   * little as it swings forward and opens at the back, as a runner's does.
+   */
+  private applyRunArms(W: number, speed: number) {
+    const P = this.runP;
+    P.set(this.solver.pose);
+    const k = Math.min(1, Math.max(0, (speed - 3.5) / 4)); // 0 jog .. 1 sprint
+    const c = Math.cos(this.phase * Math.PI * 2); // +1 when the left foot is furthest forward
+    const amp = lerpN(RUN_ARMS.swing[0], RUN_ARMS.swing[1], k);
+    // Left arm back as the left leg goes forward (positive X swings an arm back).
+    P[SLX] = RUN_ARMS.back + amp * c; P[SRX] = RUN_ARMS.back - amp * c;
+    const flare = lerpN(RUN_ARMS.flare[0], RUN_ARMS.flare[1], k);
+    P[SLZ] = RUN_ARMS.out + flare * Math.max(0, c); P[SRZ] = -(RUN_ARMS.out + flare * Math.max(0, -c));
+    const el = lerpN(RUN_ARMS.elbow[0], RUN_ARMS.elbow[1], k);
+    // c > 0: the left arm is back (elbow opens), the right arm forward (elbow closes).
+    const close = lerpN(RUN_ARMS.close[0], RUN_ARMS.close[1], k);
+    P[ELX] = -(el + close * Math.max(0, -c) - RUN_ARMS.open * Math.max(0, c));
+    P[ERX] = -(el + close * Math.max(0, c) - RUN_ARMS.open * Math.max(0, -c));
+    P[SPX] = 0;
+    // Palms towards the body, thumbs up, as in the walk.
+    this.walkFore[0].setFromAxisAngle(DOWN, WALK_FORE_TWIST).multiply(this.alignFL);
+    this.walkFore[1].setFromAxisAngle(DOWN, -WALK_FORE_TWIST).multiply(this.alignFR);
+    this.applyPoseOver(P, W * RUN_ARMS.weight, true, ARMS, this.walkFore);
+  }
+  private runP = new Float32Array(17);
 
   /** Blend the procedural pose (in character space) over the clip pose, bone by bone. */
   private applyProcedural() {

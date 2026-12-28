@@ -300,3 +300,21 @@ Philip: "This player's back still looks disfigured". The scans' weights were cop
 - Crowd: fans have two tapered legs under a rounded seat instead of one 0.9 m box, slimmer arms,
   and scarves that are narrower and sag between the hands. About 146 triangles a fan (178 with a
   scarf), from 130/154.
+
+## 28 Dec 14:10: footballer running arms
+
+- Philip 14:10: "The arms of players and some of the movement still looks off ... create 3D videos of
+  how football players should run ... then rig the models accordingly", as close to the reference
+  clip as possible. Before: the jog clip held the hands on the hips and the sprint flailed the
+  forearms up to the chest (the old procedural pump only blended 15%).
+- `applyRunArms` (realplayer.ts, `RUN_ARMS`) now sets the running arms at 90% over the clips, in
+  character space like the walk arms, synced to the gait phase: upper arms 0.28 rad out, swing
+  centred 0.3 rad behind vertical, ±0.58 (jog) to ±0.92 (sprint); elbow 75-81 degrees at mid swing,
+  closing up to 0.45 rad more on the forward swing (hand towards the chest when sprinting) and
+  opening 0.3 at the back; the arm sweeps out 0.22-0.4 rad more as it goes back (player 11 in the
+  clip). `applyRunLayer` keeps only the upright chest and the hip-yaw fix.
+- Kimodo was tried for real-motion reference (prompted footballer jog and sprint): the jog held its
+  hands at the chest like a fitness jogger and the sprint ran on the spot, so neither was used. The
+  takes are in project files elevens/running-dec28/kimodo-takes/.
+- Reference videos (our players, behind/side/front, jog and sprint) and before/after videos are in
+  project files elevens/running-dec28/. Filmed with scratch shots-run.mjs (one player, set speeds).
