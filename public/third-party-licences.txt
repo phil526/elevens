@@ -47,3 +47,6 @@ stomp.mp3: "Powerful Stomps Claps Cheering (Sport Rhythmic Applause)" by DJARTMU
 call-shot.mp3: "Football Commentator with FX What an amazing shot" by JonathanSlatterMusic, https://pixabay.com/sound-effects/film-special-effects-football-commentator-with-fx-what-an-amazing-shot-534994/ (silence trimmed, mono, loudness-normalised)
 call-strike.mp3: "Football Commentator with FX Oh what a sweet strike" by JonathanSlatterMusic, https://pixabay.com/sound-effects/film-special-effects-football-commentator-with-fx-oh-what-a-sweet-strike-546900/ (silence trimmed, mono, loudness-normalised)
 call-incredible.mp3: "Football Commentator with FX That is nothing but incredible" by JonathanSlatterMusic, https://pixabay.com/sound-effects/film-special-effects-football-commentator-with-fx-that-is-nothing-but-incredible-546898/ (silence trimmed, mono, loudness-normalised)
+
+MakeHuman base mesh, targets, rig and weights (player bodies, since 28 Dec 2026)
+  Source: https://github.com/makehumancommunity/mpfb2 (src/mpfb/data) - assets released under CC0 1.0 by the MakeHuman community.
