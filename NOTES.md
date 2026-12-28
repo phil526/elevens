@@ -261,3 +261,12 @@ on top so it doesn't look painted on, plus more hair texture, face definition an
 ## 28 Dec late morning: backs and sleeves keep their shape
 
 Philip: "This player's back still looks disfigured". The scans' weights were copied from the MakeHuman donor by nearest surface, which left the middle of the upper back up to a third on the upper-arm bones and the loose sleeves a third on the chest bone. With arms down and elbows bent the sleeves stuck out like wings and the back went boxy; with arms up the sleeves hung off the shoulders. `tools/players/fix_shoulders.py` computes Blender heat (automatic) weights on a copy and uses them wherever the old weights sat mostly on the chest, shoulder and arm bones above the waist (hands, head, hips, legs untouched). Pipeline order: rig_scans.py, graft_hands.py, fix_shoulders.py, finish_bodies.mjs. Also fixed: `ARCADE_URL` read `location` at import, which broke 7 test files under Node.
+
+## 28 Dec midday: arms, shirt names and the first four visual gaps
+
+- Philip: "The arms look a bit disfigured now" and "the name ... doesn't fit" on the new backs. The idle and other capture clips bent our straight bind wrists about 45 degrees (their own bind hands are bent), so hands hung off the forearms: retargetClip now keeps a third of the clip's wrist rotation (`WRIST`). The back number and surname are now cut into strips and laid onto the shirt's bind surface by raycasting (`backDecal`), sit lower (number 1.30 m, name 1.43 m) and ride on `Spine` (the top spine bone in this rig; `Spine02` is the lowest). The captain's armband is centred on the sleeve's own ring of vertices and sized to it.
+- Gap 1, match camera: 16 m up, 30 m back from the near touchline, 24 m of pitch in shot (was 27 m up, 28 m in shot): about 14 degrees down with the far stand filling the top.
+- Gap 5: LED boards run along the far side in front of the dugouts (gap only for the tunnel walkway); a second LED row on the lower tier's front wall; smoked-glass dugouts, dark seats, fuller benches.
+- Gap 3: turf multiplier 0.95/0.52/0.70 (screen green was about a third stronger than the clip's).
+- Gap 2: fans 0.52 m apart, fill 0.9/0.95 on High/Ultra, a third of supporters in dark jackets, darker overall.
+- Gap 4: day look has a warmer, lower sun, less sky fill, warm haze from 150 m, warmer grade.

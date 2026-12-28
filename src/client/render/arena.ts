@@ -628,7 +628,8 @@ export function buildArena(o: ArenaOptions): Arena {
   const stFine = subdivide(st, 6);
   group.add(new THREE.Mesh(ringSurface(st, -3.2, 0.004, 0, 0.004, UP), lambert(0x3d4048)));
 
-  // ---- LED perimeter boards: rounded corners, a gap on the far side for the tunnel and dugouts ----
+  // ---- LED perimeter boards: rounded corners, all the way round (28 Dec: in front of the dugouts too, as on TV),
+  // with a gap on the far side only for the tunnel walkway ----
   {
     const boardMat = ledMaterial(atlas, 9, 0, 1.15, 28);
     leds.push(boardMat);
@@ -640,7 +641,7 @@ export function buildArena(o: ArenaOptions): Arena {
       const a = at(bst[i], 0, 0), b = at(bst[i + 1], 0, 0), du = a.distanceTo(b);
       if (du < 1e-4) continue;
       const mid = a.clone().add(b).multiplyScalar(0.5);
-      if (!(mid.z < -B + 1 && Math.abs(mid.x) < 26)) {
+      if (!(mid.z < -B + 1 && Math.abs(mid.x) < 2.6)) {
         const na = new THREE.Vector3(bst[i].nx, 0, bst[i].nz), nb = new THREE.Vector3(bst[i + 1].nx, 0, bst[i + 1].nz);
         const a2 = a.clone().addScaledVector(na, lean).setY(H), b2 = b.clone().addScaledVector(nb, lean).setY(H);
         const a0 = a.clone().setY(0.06), b0 = b.clone().setY(0.06);
@@ -680,6 +681,13 @@ export function buildArena(o: ArenaOptions): Arena {
     group.add(new THREE.Mesh(mergeGeometries([...treads, ...risers]), lambert(0xffffff, { vertexColors: true })));
   }
   group.add(new THREE.Mesh(ringSurface(st, 0, 0, 0, 1.6, inward), lambert(0x111318)));
+  // Second row of LED (28 Dec, like the clip): a fascia along the front of the lower tier, above the pitch boards.
+  {
+    const fascia = ledMaterial(atlas, 11, 3, 0.95, 30);
+    leds.push(fascia);
+    const fg = ringSurface(subdivide(st, 1), -0.03, 0.55, -0.03, 1.5, inward, (mid) => !(mid.z < -40 && Math.abs(mid.x) < 2.4));
+    group.add(new THREE.Mesh(fg, fascia));
+  }
   const lowTop = LOW.y0 + LOW.rows * LOW.rise;
   const boxD = LOW.d0 + LOW.rows * LOW.rd;
   // Hospitality boxes: warm glazing between the tiers.
@@ -818,8 +826,8 @@ export function buildArena(o: ArenaOptions): Arena {
   // ---- crowd ----
   let crowdCount = 0;
   const flares: Flare[] = [];
-  const homeC = [o.homeColour, o.homeColour, 0xd4d8e0, new THREE.Color(o.homeColour).multiplyScalar(0.6).getHex()];
-  const awayC = [o.awayColour, o.awayColour, 0xd0d0d4, new THREE.Color(o.awayColour).multiplyScalar(0.6).getHex()];
+  const homeC = [o.homeColour, o.homeColour, o.homeColour, 0xb4b8c0, new THREE.Color(o.homeColour).multiplyScalar(0.6).getHex()];
+  const awayC = [o.awayColour, o.awayColour, o.awayColour, 0xb0b0b4, new THREE.Color(o.awayColour).multiplyScalar(0.6).getHex()];
   const maxFlares = q >= 3 ? 24 : q >= 2 ? 16 : q >= 1 ? 8 : 0;
   // Low: painted crowd on both tiers. Medium: 3D fans in the lower tier, painted upper tier. High/Ultra: 3D everywhere.
   // Painted crowd for tiers without 3D fans: club colours on dark seats, people at real spacing.
@@ -852,7 +860,7 @@ export function buildArena(o: ArenaOptions): Arena {
     tex.needsUpdate = true;
     group.add(new THREE.Mesh(g, lambert(0xffffff, { map: tex })));
   };
-  const fill = (q >= 3 ? 0.9 : q >= 2 ? 0.78 : 0.55) * ground.fill;
+  const fill = (q >= 3 ? 0.95 : q >= 2 ? 0.9 : 0.55) * ground.fill; // (28 Dec: packed, as in the clip)
   const tiers3D = (q >= 2 ? [LOW, UPR] : q >= 1 ? [LOW] : []).filter((T) => T.rows > 0);
   if (q < 1) paint(LOW);
   if (q < 2 && twoTier) paint(UPR);
@@ -889,7 +897,7 @@ export function buildArena(o: ArenaOptions): Arena {
         for (let i = 0; i < st.length - 1; i++) {
           const a = at(st[i], d, y), b = at(st[i + 1], d, y), len = a.distanceTo(b);
           if (len < 1e-4) continue;
-          for (let t = 0; t < len; t += 0.56) {
+          for (let t = 0; t < len; t += 0.52) {
             idx++;
             if (idx % 30 < 2) continue; // gangways
             if (rnd() > fill) continue;
@@ -898,7 +906,7 @@ export function buildArena(o: ArenaOptions): Arena {
             const roll = rnd();
             // Ends: mostly one club. Sides: mostly home, some away, many neutrals.
             const team = endHome ? (roll < 0.7 ? 0 : 2) : endAway ? (roll < 0.65 ? 1 : 2) : roll < 0.45 ? 0 : roll < 0.55 ? 1 : 2;
-            c.setHex(team === 0 ? pick(homeC) : team === 1 ? pick(awayC) : pick(DARKS)).multiplyScalar(0.64 + rnd() * 0.32); // (27 Dec: dimmer, as a crowd under the stand roof reads on TV)
+            c.setHex(team < 2 && rnd() < 0.3 ? pick(DARKS) : team === 0 ? pick(homeC) : team === 1 ? pick(awayC) : pick(DARKS)).multiplyScalar(0.42 + rnd() * 0.4); // (28 Dec: darker and more varied, so the stand reads as a packed crowd in shade) // (27 Dec: dimmer, as a crowd under the stand roof reads on TV)
             const flare = T === LOW && r > 2 && r < 20 && flares.length < maxFlares && rnd() < (endHome ? 0.009 : endAway ? 0.004 : 0.0005);
             qt.setFromAxisAngle(yAxis, Math.atan2(p.x, p.z) + (rnd() - 0.5) * 0.5);
             const s = 0.88 + rnd() * 0.2;
@@ -979,13 +987,14 @@ export function buildArena(o: ArenaOptions): Arena {
     const dugout = (cx: number, colour: number, kit: number) => {
       const len = 14, z0 = -46.6, depth = 3.6;
       people.push(box(len, 0.2, depth, cx, 0.1, z0 + depth / 2, 0x30333a), box(len, 2.4, 0.15, cx, 1.2, z0 + 0.1, 0x16181d));
-      const can = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, len, 24, 1, true, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, len, 24, 1, true, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x1c2330, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }));
       can.rotation.z = Math.PI / 2; can.position.set(cx, -0.6, z0 + 0.2); group.add(can);
       for (const ex of [-len / 2, len / 2]) { const f = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.05, 5, 12, Math.PI / 2), lambert(0x9aa0aa)); f.rotation.y = Math.PI / 2; f.position.set(cx + ex, -0.6, z0 + 0.2); group.add(f); }
       for (let row = 0; row < 2; row++) for (let i = 0; i < 11; i++) {
         const x = cx - len / 2 + 0.9 + i * 1.22, z = z0 + 0.7 + row * 1.25, y = 0.2 + row * 0.35;
-        seats.push(box(0.62, 0.18, 0.6, x, y + 0.42, z + 0.05, colour), box(0.62, 1.0, 0.18, x, y + 0.95, z - 0.25, colour), box(0.64, 0.06, 0.2, x, y + 1.47, z - 0.25, 0xffffff));
-        if (rnd() < 0.6) person({ top: kit, bottom: 0x15171c, pose: 'sit' }, x, z + 0.1, 0, y + 0.32);
+        const dark = new THREE.Color(colour).multiplyScalar(0.45).getHex();
+        seats.push(box(0.62, 0.18, 0.6, x, y + 0.42, z + 0.05, dark), box(0.62, 1.0, 0.18, x, y + 0.95, z - 0.25, dark), box(0.64, 0.06, 0.2, x, y + 1.47, z - 0.25, 0x2a2d33));
+        if (rnd() < 0.85) person({ top: rnd() < 0.5 ? 0x15171c : kit, bottom: 0x15171c, pose: 'sit' }, x, z + 0.1, 0, y + 0.32);
       }
       // The managers stand in the technical areas in front (render/managers.ts).
       person({ top: kit, bottom: 0x15171c }, cx + (cx < 0 ? 5.5 : -5.5), -39.4, faceTo(0, -39, -10, 0));

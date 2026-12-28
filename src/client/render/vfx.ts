@@ -36,11 +36,13 @@ export interface LightingLook {
 export const LOOKS: Record<MatchTime, LightingLook> = {
   day: {
     sky: [[0, '#2c64ad'], [0.42, '#78aee3'], [0.6, '#d4e6f3'], [1, '#6d7b6c']],
-    fog: 0x9fc4e4, fogNear: 220, fogFar: 560,
-    hemiSky: 0xdfeeff, hemiGround: 0x3b5a31, hemi: 1.0,
-    sun: 0xfff3e2, sunI: 2.7, sunPos: [-35, 95, 45],
-    exposure: 1.0, lamps: 0, halo: 0, bloom: 0.1, crossShadow: 0, glare: 0, pool: 0, env: 0.25,
-    grade: { lift: [0.0, 0.004, 0.012], gain: [1.02, 1.0, 0.98], sat: 0.95, contrast: 1.04, vignette: 0.25 },
+    // (28 Dec: a warm afternoon sun lower in the sky, deeper shade and a light haze over the far
+    // stand, like the clip Philip matches against.)
+    fog: 0xc9c8bd, fogNear: 150, fogFar: 520,
+    hemiSky: 0xd8e6f5, hemiGround: 0x3b4a2a, hemi: 0.78,
+    sun: 0xffe2bc, sunI: 3.1, sunPos: [-45, 70, 40],
+    exposure: 1.0, lamps: 0, halo: 0, bloom: 0.12, crossShadow: 0, glare: 0, pool: 0, env: 0.22,
+    grade: { lift: [0.006, 0.004, 0.0], gain: [1.05, 1.0, 0.94], sat: 0.95, contrast: 1.08, vignette: 0.3 },
   },
   dusk: {
     sky: [[0, '#0b1a33'], [0.45, '#27486f'], [0.62, '#e0a96d'], [1, '#3a3f45']],
@@ -263,7 +265,9 @@ float gNoise(vec2 p) {
   // Broadcast turf: a deeper, richer green than the raw texture, with broad patches of slightly
   // darker and lighter grass across the pitch (as a real surface under the lights).
   float big = gNoise(w * 0.045) * 0.65 + gNoise(w * 0.11) * 0.35;
-  diffuseColor.rgb *= vec3(0.84, 0.92, 0.8) * (0.93 + 0.14 * big);
+  // (28 Dec: a more natural, olive turf like the clip Philip matches against: the green was
+  // about a third too strong on screen.)
+  diffuseColor.rgb *= vec3(0.95, 0.52, 0.7) * (0.93 + 0.14 * big);
   ${detail ? `// Fine blade detail fades in near the camera.
   float camD = length(cameraPosition - vGrassW);
   float near = 1.0 - smoothstep(8.0, 45.0, camD);
