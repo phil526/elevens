@@ -257,3 +257,7 @@ on top so it doesn't look painted on, plus more hair texture, face definition an
 - `node tools/players/finish_bodies.mjs /tmp/scans abc` installs them as before.
 - Armband radius now uses the median of the arm's own surface (the decimated torso side inflated it).
 
+
+## 28 Dec late morning: backs and sleeves keep their shape
+
+Philip: "This player's back still looks disfigured". The scans' weights were copied from the MakeHuman donor by nearest surface, which left the middle of the upper back up to a third on the upper-arm bones and the loose sleeves a third on the chest bone. With arms down and elbows bent the sleeves stuck out like wings and the back went boxy; with arms up the sleeves hung off the shoulders. `tools/players/fix_shoulders.py` computes Blender heat (automatic) weights on a copy and uses them wherever the old weights sat mostly on the chest, shoulder and arm bones above the waist (hands, head, hips, legs untouched). Pipeline order: rig_scans.py, graft_hands.py, fix_shoulders.py, finish_bodies.mjs. Also fixed: `ARCADE_URL` read `location` at import, which broke 7 test files under Node.
